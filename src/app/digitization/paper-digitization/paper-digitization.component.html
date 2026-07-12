@@ -1,0 +1,377 @@
+<div class="container m-b-20">
+  <!-- Header -->
+  <mat-card class="m-b-20" style="background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
+    <mat-card-header>
+      <mat-icon mat-card-avatar style="font-size: 32px; height: 32px; width: 32px; color: #3f51b5;">document_scanner</mat-icon>
+      <mat-card-title>Intelligent Document Extraction</mat-card-title>
+      <mat-card-subtitle>Upload bank statements, loans, or KYC docs → AI extracts structural data → Export to Mifos X</mat-card-subtitle>
+    </mat-card-header>
+  </mat-card>
+
+  <div class="layout-row gap-20px">
+    <!-- LEFT PANEL: Cached Documents -->
+    <div class="flex-30" *ngIf="cachedDocs.length > 0">
+      <mat-card>
+        <mat-card-header>
+          <mat-card-title style="font-size: 16px;">📦 Previously Analyzed Documents</mat-card-title>
+          <mat-card-subtitle>Click to reload with full analysis</mat-card-subtitle>
+          <div style="flex: 1 1 auto;"></div>
+          <button mat-icon-button (click)="showCachedPanel = !showCachedPanel">
+            <mat-icon>{{ showCachedPanel ? 'expand_less' : 'expand_more' }}</mat-icon>
+          </button>
+        </mat-card-header>
+        
+        <mat-card-content *ngIf="showCachedPanel" class="m-t-10">
+          <mat-nav-list>
+            <mat-list-item *ngFor="let doc of cachedDocs" (click)="loadCachedDoc(doc)" style="cursor: pointer; border-bottom: 1px solid #eee;">
+              <mat-icon matListIcon color="primary">description</mat-icon>
+              <div matLine style="font-weight: 500;">{{ doc.filename }}</div>
+              <div matLine style="font-size: 12px; color: #666;">{{ doc.doc_type || 'Unknown type' }}</div>
+              <div matLine style="margin-top: 4px;">
+                <span *ngIf="doc.has_bank_metrics" class="badge badge-green">📊 Analysis</span>
+                <span *ngIf="doc.has_predictions" class="badge badge-purple">🔮 AI</span>
+              </div>
+            </mat-list-item>
+          </mat-nav-list>
+          
+          <div *ngIf="loadingCached" class="flex-center p-20">
+            <mat-spinner diameter="30"></mat-spinner>
+            <span class="m-l-10">Loading cached document...</span>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <!-- RIGHT PANEL: Main Extraction -->
+    <div [class]="cachedDocs.length > 0 ? 'flex-70' : 'flex-100'">
+      <mat-card>
+        <mat-card-content>
+          <!-- Settings -->
+          <div class="layout-row gap-20px m-b-20">
+            <mat-form-field appearance="outline" class="flex-50">
+              <mat-label>Document Type</mat-label>
+              <mat-select [(ngModel)]="docType">
+                <mat-option value="Bank Statement (Universal)">Bank Statement (Universal)</mat-option>
+                <mat-option value="Loan Application (Global)">Loan Application (Global)</mat-option>
+                <mat-option value="Savings Passbook (Universal)">Savings Passbook (Universal)</mat-option>
+                <mat-option value="KYC Document (Global Standard)">KYC Document (Global Standard)</mat-option>
+                <mat-option value="General Record (auto-detect)">General Record (auto-detect)</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="flex-50">
+              <mat-label>OCR Language</mat-label>
+              <mat-select [(ngModel)]="lang">
+                <mat-option value="eng">English</mat-option>
+                <mat-option value="fra">French</mat-option>
+                <mat-option value="spa">Spanish</mat-option>
+                <mat-option value="hin">Hindi</mat-option>
+                <mat-option value="ara">Arabic</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <!-- Upload Dropzone -->
+          <div class="upload-zone" (drop)="onDrop($event)" (dragover)="onDragOver($event)" (click)="triggerFileInput()">
+            <input id="fileUploadInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp,.webp" style="display: none" (change)="onFileSelected($event)">
+            <mat-icon style="font-size: 48px; height: 48px; width: 48px; color: #9e9e9e; margin-bottom: 16px;">cloud_upload</mat-icon>
+            
+            <div *ngIf="file">
+              <h3 style="color: #3f51b5; margin: 0;">✅ {{ file.name }}</h3>
+              <p style="color: #666;">{{ (file.size / 1024).toFixed(1) }} KB</p>
+            </div>
+            <div *ngIf="!file">
+              <h3 style="margin: 0; color: #424242;">Drop file here or click to browse</h3>
+              <p style="color: #666;">Supports PDF, PNG, JPG, TIFF, BMP, WebP</p>
+            </div>
+          </div>
+
+          <!-- Action Button -->
+          <div class="m-t-20 text-center">
+            <button mat-raised-button color="primary" style="width: 100%; padding: 8px 0; font-size: 16px;" (click)="extract()" [disabled]="!file || loading">
+              <mat-icon *ngIf="!loading">rocket_launch</mat-icon>
+              <mat-spinner *ngIf="loading" diameter="20" style="display: inline-block; margin-right: 8px; vertical-align: middle;"></mat-spinner>
+              {{ loading ? 'Extracting... (this may take a moment)' : 'Run Extraction & Analysis' }}
+            </button>
+          </div>
+
+          <!-- Progress Bar -->
+          <div *ngIf="loading" class="m-t-20">
+            <mat-progress-bar mode="determinate" [value]="(progressStep / 4) * 100"></mat-progress-bar>
+            <div class="layout-row justify-space-between m-t-10" style="font-size: 12px; color: #666;">
+              <span [class.progress-active]="progressStep === 1" [class.progress-done]="progressStep > 1">1. Upload</span>
+              <span [class.progress-active]="progressStep === 2" [class.progress-done]="progressStep > 2">2. OCR + AI</span>
+              <span [class.progress-active]="progressStep === 3" [class.progress-done]="progressStep > 3">3. Analysis</span>
+              <span [class.progress-active]="progressStep === 4" [class.progress-done]="progressStep > 4">4. Done</span>
+            </div>
+          </div>
+
+          <div *ngIf="error" class="error-msg m-t-20">
+            <mat-icon>error</mat-icon> {{ error }}
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <!-- RESULTS SECTION -->
+      <mat-card *ngIf="result" class="m-t-20">
+        <mat-card-header>
+          <mat-card-title>Analysis Results</mat-card-title>
+          <mat-card-subtitle>Extracted from {{ result.filename }}</mat-card-subtitle>
+          <div style="flex: 1 1 auto;"></div>
+          <button mat-stroked-button color="primary" (click)="downloadJson()">
+            <mat-icon>download</mat-icon> Export JSON
+          </button>
+        </mat-card-header>
+
+        <mat-card-content class="m-t-20">
+          <mat-tab-group [(selectedIndex)]="activeTab" dynamicHeight>
+            
+            <!-- Summary Tab -->
+            <mat-tab label="📊 Summary">
+              <div class="p-20" *ngIf="result?.bank_metrics">
+                <h3>🏦 Account Summary</h3>
+                <div class="layout-row gap-20px m-b-20">
+                  <div class="metric-box flex-25">
+                    <div class="metric-label">Bank</div>
+                    <div class="metric-val">{{ result.bank_metrics.metadata?.bank_name || 'N/A' }}</div>
+                  </div>
+                  <div class="metric-box flex-25">
+                    <div class="metric-label">Account Holder</div>
+                    <div class="metric-val">{{ result.bank_metrics.metadata?.account_holder_name || 'N/A' }}</div>
+                  </div>
+                  <div class="metric-box flex-25">
+                    <div class="metric-label">Account Number</div>
+                    <div class="metric-val" style="font-family: monospace;">{{ result.bank_metrics.metadata?.account_number || 'N/A' }}</div>
+                  </div>
+                  <div class="metric-box flex-25">
+                    <div class="metric-label">Currency</div>
+                    <div class="metric-val" style="color: #f59e0b;">{{ getCurrencySymbol() }}</div>
+                  </div>
+                </div>
+
+                <h3>📈 Financial Health</h3>
+                <div class="layout-row gap-20px m-b-20">
+                  <div class="metric-box flex-25">
+                    <div class="metric-label">Est. Income</div>
+                    <div class="metric-val" style="color: #10b981;">{{ getCurrencySymbol() }}{{ result.bank_metrics.estimated_income | number:'1.0-0' }}</div>
+                  </div>
+                  <div class="metric-box flex-25">
+                    <div class="metric-label">EMI Burden</div>
+                    <div class="metric-val" style="color: #f59e0b;">{{ getCurrencySymbol() }}{{ result.bank_metrics.total_emi_burden | number:'1.0-0' }}</div>
+                  </div>
+                  <div class="metric-box flex-25">
+                    <div class="metric-label">Avg Balance</div>
+                    <div class="metric-val">{{ getCurrencySymbol() }}{{ result.bank_metrics.avg_balance | number:'1.0-0' }}</div>
+                  </div>
+                  <div class="metric-box flex-25" [ngStyle]="{'border-color': result.bank_metrics.low_balance_events > 2 ? '#ef4444' : '#e0e0e0'}">
+                    <div class="metric-label">Low Balance Events</div>
+                    <div class="metric-val" [ngStyle]="{'color': result.bank_metrics.low_balance_events > 2 ? '#ef4444' : '#10b981'}">{{ result.bank_metrics.low_balance_events || 0 }}</div>
+                  </div>
+                </div>
+
+                <div class="layout-row gap-20px m-b-20">
+                  <div class="metric-box flex-30">
+                    <div class="metric-label">Total Credits</div>
+                    <div class="metric-val" style="color: #10b981;">{{ getCurrencySymbol() }}{{ result.bank_metrics.total_credits | number:'1.0-0' }}</div>
+                  </div>
+                  <div class="metric-box flex-30">
+                    <div class="metric-label">Total Debits</div>
+                    <div class="metric-val" style="color: #ef4444;">{{ getCurrencySymbol() }}{{ result.bank_metrics.total_debits | number:'1.0-0' }}</div>
+                  </div>
+                  <div class="metric-box flex-30">
+                    <div class="metric-label">Net Flow</div>
+                    <div class="metric-val" [ngStyle]="{'color': result.bank_metrics.net_flow >= 0 ? '#10b981' : '#ef4444'}">
+                      {{ result.bank_metrics.net_flow >= 0 ? '▲' : '▼' }} {{ getCurrencySymbol() }}{{ (result.bank_metrics.net_flow < 0 ? -result.bank_metrics.net_flow : result.bank_metrics.net_flow) | number:'1.0-0' }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-20" *ngIf="!result?.bank_metrics && hasExtractedData()">
+                <h3 style="display: flex; align-items: center; gap: 8px;"><mat-icon color="primary">description</mat-icon> Extracted Fields</h3>
+                <div class="grid-table">
+                  <div class="grid-row" *ngFor="let item of flattenFields(result.extracted_fields)">
+                    <div class="grid-col-label">{{ item.field }}</div>
+                    <div class="grid-col-val">{{ item.value }}</div>
+                  </div>
+                </div>
+              </div>
+            </mat-tab>
+
+            <!-- Charts Tab -->
+            <mat-tab label="📈 Charts" *ngIf="result?.bank_metrics">
+              <div class="p-20">
+                <div class="layout-row gap-20px m-b-20">
+                  <div class="flex-50">
+                    <h3>Cash Flow Overview</h3>
+                    <div style="height: 250px; position: relative;">
+                      <canvas baseChart [data]="cashFlowBarData" [options]="commonOptions" type="bar"></canvas>
+                    </div>
+                  </div>
+                  <div class="flex-50">
+                    <h3>Credit / Debit Split</h3>
+                    <div style="height: 250px; position: relative;">
+                      <canvas baseChart [data]="creditDebitPieData" [options]="commonOptions" type="pie"></canvas>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="m-b-20" *ngIf="balanceTimelineData">
+                  <h3>📉 Balance Timeline</h3>
+                  <div style="height: 300px; position: relative;">
+                    <canvas baseChart [data]="balanceTimelineData" [options]="commonOptions" type="line"></canvas>
+                  </div>
+                </div>
+
+                <div class="layout-row gap-20px m-b-20" *ngIf="categoryPieData">
+                  <div class="flex-50">
+                    <h3>Spending Distribution</h3>
+                    <div style="height: 280px; position: relative;">
+                      <canvas baseChart [data]="categoryPieData" [options]="commonOptions" type="pie"></canvas>
+                    </div>
+                  </div>
+                  <div class="flex-50">
+                    <h3>Category Amounts</h3>
+                    <div style="height: 280px; position: relative;">
+                      <canvas baseChart [data]="categoryBarData" [options]="commonOptions" type="bar"></canvas>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="m-b-20" *ngIf="monthlyCashFlowData">
+                  <h3>📅 Monthly Cash Flow Trend</h3>
+                  <div style="height: 300px; position: relative;">
+                    <canvas baseChart [data]="monthlyCashFlowData" [options]="commonOptions" type="bar"></canvas>
+                  </div>
+                </div>
+              </div>
+            </mat-tab>
+
+            <!-- Transactions Tab -->
+            <mat-tab label="📝 Transactions">
+              <div class="p-20" *ngIf="result?.bank_metrics?.transactions">
+                <mat-form-field appearance="outline" style="width: 100%;">
+                  <mat-label>Search Transactions</mat-label>
+                  <mat-icon matPrefix>search</mat-icon>
+                  <input matInput [(ngModel)]="txnSearch" placeholder="E.g. Salary, ATM, etc.">
+                </mat-form-field>
+
+                <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
+                  <table class="mat-table" style="width: 100%;">
+                    <thead>
+                      <tr class="mat-header-row">
+                        <th class="mat-header-cell" *ngFor="let k of (result.bank_metrics.transactions[0] | keyvalue)">
+                          {{ k.key | uppercase }}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="mat-row" *ngFor="let txn of getFilteredTxns()">
+                        <td class="mat-cell" *ngFor="let k of (txn | keyvalue)">{{ k.value }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </mat-tab>
+
+            <!-- Predictions Tab -->
+            <mat-tab label="🔮 Predictions" *ngIf="result?.bank_metrics">
+              <div class="p-20">
+                <div *ngIf="loadingPredictions" class="flex-center p-20">
+                  <mat-spinner diameter="40"></mat-spinner>
+                  <span class="m-l-10">Running Predictive Models...</span>
+                </div>
+                
+                <div *ngIf="!loadingPredictions && predictions">
+                  <div class="layout-row gap-20px m-b-20">
+                    <div class="metric-box flex-33" style="border-left: 4px solid #8b5cf6;">
+                      <div class="metric-label" style="font-weight: 600;">Default Probability</div>
+                      <div style="font-size: 32px; font-weight: bold;" [ngStyle]="{'color': predictions.default_probability?.probability < 35 ? '#10b981' : predictions.default_probability?.probability < 60 ? '#f59e0b' : '#ef4444'}">
+                        {{ predictions.default_probability?.probability || 0 }}%
+                      </div>
+                      <div class="metric-label">Risk: {{ predictions.default_probability?.risk_level }}</div>
+                    </div>
+                    <div class="metric-box flex-33" style="border-left: 4px solid #3b82f6;">
+                      <div class="metric-label" style="font-weight: 600;">Balance Trend</div>
+                      <div style="font-size: 32px;">
+                        {{ predictions.balance_forecast?.trend === 'increasing' ? '📈' : predictions.balance_forecast?.trend === 'decreasing' ? '📉' : '➡️' }}
+                      </div>
+                      <div class="metric-label" style="text-transform: capitalize;">{{ predictions.balance_forecast?.trend || 'Unknown' }}</div>
+                    </div>
+                    <div class="metric-box flex-33" style="border-left: 4px solid #06b6d4;">
+                      <div class="metric-label" style="font-weight: 600;">Expense Trend</div>
+                      <div style="font-size: 32px;">
+                        {{ predictions.expense_trend?.direction === 'increasing' ? '📈' : predictions.expense_trend?.direction === 'decreasing' ? '📉' : '➡️' }}
+                      </div>
+                      <div class="metric-label" style="text-transform: capitalize;">{{ predictions.expense_trend?.direction || 'Unknown' }}</div>
+                    </div>
+                  </div>
+
+                  <div class="layout-row gap-20px m-b-20">
+                    <div class="flex-50" *ngIf="balanceForecastData">
+                      <h3>📊 Balance Forecast</h3>
+                      <div style="height: 280px; position: relative;">
+                        <canvas baseChart [data]="balanceForecastData" [options]="commonOptions" type="line"></canvas>
+                      </div>
+                    </div>
+                    <div class="flex-50" *ngIf="expenseTrendData">
+                      <h3>💸 Expense Trend</h3>
+                      <div style="height: 280px; position: relative;">
+                        <canvas baseChart [data]="expenseTrendData" [options]="commonOptions" type="bar"></canvas>
+                      </div>
+                    </div>
+                  </div>
+
+                  <h3 *ngIf="predictions.default_probability?.factors">🎯 Risk Factor Breakdown</h3>
+                  <div class="grid-table" *ngIf="predictions.default_probability?.factors">
+                    <div class="grid-row" *ngFor="let f of (predictions.default_probability.factors | keyvalue)">
+                      <div class="grid-col-label" style="text-transform: capitalize;">{{ f.key.replace('_', ' ') }}</div>
+                      <div class="grid-col-val">
+                        <mat-progress-bar mode="determinate" [value]="$any(f.value).score" [color]="$any(f.value).score > 60 ? 'warn' : 'primary'"></mat-progress-bar>
+                        <span style="font-size: 11px; color: #666;">Score: {{ $any(f.value).score }}/100 (Weight: {{ $any(f.value).weight }}%)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div *ngIf="!loadingPredictions && !predictions">
+                  <p>No predictions available for this document.</p>
+                </div>
+              </div>
+            </mat-tab>
+
+            <!-- Loan Products Tab -->
+            <mat-tab label="🏦 Loan Products" *ngIf="loanRecs">
+              <div class="p-20">
+                <h3>Recommended Loan Products</h3>
+                <div class="layout-row gap-20px m-b-20">
+                  <div class="metric-box flex-33" *ngFor="let product of loanRecs.recommended_products" style="border: 1px solid #3b82f6; position: relative;">
+                    <div style="position: absolute; top: 10px; right: 10px;">
+                      <mat-icon style="color: #10b981;">check_circle</mat-icon>
+                    </div>
+                    <h4 style="margin: 0 0 10px 0; color: #1e293b; font-size: 16px;">{{ product.name }}</h4>
+                    <p style="margin: 0 0 15px 0; font-size: 13px; color: #64748b; line-height: 1.4;">{{ product.description }}</p>
+                    <div style="font-size: 12px; margin-bottom: 5px;"><strong>Max Amount:</strong> {{ getCurrencySymbol() }}{{ product.max_safe_amount | number:'1.0-0' }}</div>
+                    <div style="font-size: 12px; margin-bottom: 5px;"><strong>Rate:</strong> {{ product.interest_rate }}%</div>
+                    <div style="font-size: 12px; margin-bottom: 15px;"><strong>Term:</strong> {{ product.max_term_months }} months</div>
+                    
+                    <button mat-raised-button color="primary" style="width: 100%;" (click)="handleDraft(product)">
+                      Draft Application
+                    </button>
+                  </div>
+                </div>
+                
+                <div *ngIf="draftModal" class="success-msg m-t-20" style="padding: 16px; background: #ecfdf5; border: 1px solid #10b981; border-radius: 8px;">
+                  <h4 style="color: #047857; margin: 0 0 8px 0;">✅ Application Drafted Successfully</h4>
+                  <pre style="margin: 0; font-size: 12px; color: #065f46;">{{ draftModal | json }}</pre>
+                </div>
+              </div>
+            </mat-tab>
+
+          </mat-tab-group>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  </div>
+</div>

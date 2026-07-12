@@ -1,0 +1,163 @@
+<div class="container m-b-20">
+  <div class="layout-row justify-space-between align-center m-b-20">
+    <div>
+      <h1 style="margin: 0; color: #424242;">🛡️ Risk Indicator Dashboard</h1>
+      <p style="color: #666; margin: 4px 0 0 0;">Visualize financial risk scores, credit health, and AI-driven recommendations</p>
+    </div>
+  </div>
+
+  <mat-card *ngIf="docs.length === 0" class="m-b-20" style="text-align: center; border: 1px dashed #ccc; background: #f9fafb;">
+    <mat-card-content class="p-20">
+      <div style="font-size: 3rem; margin-bottom: 1rem;">📂</div>
+      <h4 style="margin: 0;">No Documents Available</h4>
+      <p style="color: #666; margin-top: 8px;">Process a document in <strong>Paper Digitization</strong> first to enable risk analysis.</p>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card *ngIf="docs.length > 0" class="m-b-20">
+    <mat-card-content class="layout-row align-end gap-20px p-20" style="padding-bottom: 0;">
+      <mat-form-field appearance="outline" style="flex: 1; margin-bottom: -1.25em;">
+        <mat-label>Select Document</mat-label>
+        <mat-select [(ngModel)]="selected">
+          <mat-option value="">-- Choose a document --</mat-option>
+          <mat-option *ngFor="let d of docs" [value]="d.hash">{{ d.filename }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <button mat-raised-button color="primary" style="height: 56px; margin-bottom: 18px;" (click)="analyze()" [disabled]="!selected || loading">
+        <mat-icon *ngIf="!loading">search</mat-icon>
+        <mat-spinner diameter="20" *ngIf="loading" style="display: inline-block; margin-right: 8px; vertical-align: middle;"></mat-spinner>
+        {{ loading ? 'Analyzing...' : 'Analyze Risk' }}
+      </button>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card *ngIf="error" class="m-b-20" style="background: #ffebee; color: #f44336;">
+    <mat-card-content>❌ {{ error }}</mat-card-content>
+  </mat-card>
+
+  <div *ngIf="risk" class="m-t-20">
+    <!-- Main Gauges -->
+    <div class="layout-row gap-20px m-b-20">
+      <!-- Risk Score Gauge -->
+      <mat-card class="flex-33" style="text-align: center;">
+        <mat-card-content>
+          <h4 style="color: #666; font-size: 0.8rem; text-transform: uppercase; margin: 0;">Overall Risk Score</h4>
+          <div style="position: relative; margin: 1.5rem auto; width: 180px; height: 100px;">
+            <svg viewBox="0 0 180 100" style="width: 100%;">
+              <path d="M 10 90 A 80 80 0 0 1 170 90" fill="none" stroke="#f0f0f0" stroke-width="14" stroke-linecap="round" />
+              <path d="M 10 90 A 80 80 0 0 1 170 90" fill="none" [attr.stroke]="getGaugeColor(risk.overall_risk_score)"
+                stroke-width="14" stroke-linecap="round"
+                [style.stroke-dasharray]="((risk.overall_risk_score / 100) * 251.3) + ' 251.3'"
+                style="transition: stroke-dasharray 1s ease;"
+              />
+            </svg>
+            <div style="position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); text-align: center;">
+              <div style="font-size: 2rem; font-weight: 900;" [style.color]="getGaugeColor(risk.overall_risk_score)">{{ risk.overall_risk_score }}</div>
+              <div style="font-size: 0.65rem; color: #999;">/ 100</div>
+            </div>
+          </div>
+          <span class="badge" [style.background]="getRiskColor(risk.risk_level) + '22'" [style.color]="getRiskColor(risk.risk_level)">
+            {{ risk.risk_level }} Risk
+          </span>
+        </mat-card-content>
+      </mat-card>
+
+      <!-- Stability Score -->
+      <mat-card class="flex-33" style="text-align: center;">
+        <mat-card-content>
+          <h4 style="color: #666; font-size: 0.8rem; text-transform: uppercase; margin: 0;">Financial Stability</h4>
+          <div style="position: relative; margin: 1.5rem auto; width: 180px; height: 100px;">
+            <svg viewBox="0 0 180 100" style="width: 100%;">
+              <path d="M 10 90 A 80 80 0 0 1 170 90" fill="none" stroke="#f0f0f0" stroke-width="14" stroke-linecap="round" />
+              <path d="M 10 90 A 80 80 0 0 1 170 90" fill="none" stroke="#1976d2"
+                stroke-width="14" stroke-linecap="round"
+                [style.stroke-dasharray]="((risk.financial_stability_score / 100) * 251.3) + ' 251.3'"
+                style="transition: stroke-dasharray 1s ease;"
+              />
+            </svg>
+            <div style="position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); text-align: center;">
+              <div style="font-size: 2rem; font-weight: 900; color: #1976d2;">{{ risk.financial_stability_score }}</div>
+              <div style="font-size: 0.65rem; color: #999;">/ 100</div>
+            </div>
+          </div>
+          <span class="badge" style="background: rgba(25, 118, 210, 0.1); color: #1976d2;">Stability Score</span>
+        </mat-card-content>
+      </mat-card>
+
+      <!-- Recommendation -->
+      <mat-card class="flex-33" style="display: flex; align-items: center; justify-content: center; text-align: center;">
+        <mat-card-content style="width: 100%;">
+          <h4 style="color: #666; font-size: 0.8rem; text-transform: uppercase; margin: 0 0 1rem 0;">AI Recommendation</h4>
+          <div style="font-size: 1.75rem; font-weight: 900; margin-bottom: 0.5rem;"
+            [style.color]="risk.recommendation === 'Approved' ? '#4caf50' : risk.recommendation === 'Reject' ? '#f44336' : '#ff9800'">
+            {{ risk.recommendation?.toUpperCase() || 'REVIEW' }}
+          </div>
+          <div *ngIf="risk.credit_score > 0" style="margin-top: 1rem;">
+            <div style="font-size: 0.7rem; color: #999; text-transform: uppercase;">Credit Score</div>
+            <div style="font-size: 1.3rem; font-weight: 800; color: #673ab7;">{{ risk.credit_score }}</div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <h3 style="color: #424242; border-bottom: 1px solid #ccc; padding-bottom: 8px;">📊 Financial Metrics</h3>
+    <div class="layout-row gap-20px m-b-20">
+      <div class="metric-box flex-25">
+        <div class="metric-label">Income/Expense Ratio</div>
+        <div class="metric-val" [style.color]="risk.income_to_expense_ratio >= 1 ? '#4caf50' : '#f44336'">{{ risk.income_to_expense_ratio || '—' }}</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Debt-to-Income %</div>
+        <div class="metric-val" [style.color]="risk.debt_to_income_ratio < 40 ? '#4caf50' : '#f44336'">{{ risk.debt_to_income_ratio || '—' }}%</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Balance Trend</div>
+        <div class="metric-val" [style.color]="risk.balance_trend === 'Positive' ? '#4caf50' : '#f44336'">
+          {{ risk.balance_trend === 'Positive' ? '📈' : '📉' }} {{ risk.balance_trend || '—' }}
+        </div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Low Balance Events</div>
+        <div class="metric-val" [style.color]="risk.low_balance_events > 2 ? '#f44336' : '#4caf50'">{{ risk.low_balance_events ?? '—' }}</div>
+      </div>
+    </div>
+
+    <!-- Cash Flow Metrics -->
+    <div class="layout-row gap-20px m-b-20" *ngIf="risk.total_credits != null">
+      <div class="metric-box flex-25">
+        <div class="metric-label">Total Credits</div>
+        <div class="metric-val" style="color: #4caf50;">{{ (risk.total_credits || 0) | number:'1.0-0' }}</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Total Debits</div>
+        <div class="metric-val" style="color: #f44336;">{{ (risk.total_debits || 0) | number:'1.0-0' }}</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Net Cash Flow</div>
+        <div class="metric-val" [style.color]="risk.net_flow >= 0 ? '#4caf50' : '#f44336'">{{ (risk.net_flow || 0) | number:'1.0-0' }}</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Avg Balance</div>
+        <div class="metric-val">{{ (risk.avg_balance || 0) | number:'1.0-0' }}</div>
+      </div>
+    </div>
+
+    <!-- AI Insights -->
+    <mat-card *ngIf="risk.ai_risk_summary" class="m-b-20" style="border-left: 4px solid #1976d2;">
+      <mat-card-content>
+        <h4 style="margin: 0 0 8px 0; color: #1976d2;">🧠 AI Risk Assessment</h4>
+        <p style="color: #424242; line-height: 1.6;">{{ risk.ai_risk_summary }}</p>
+
+        <div *ngIf="risk.strengths?.length > 0" class="m-t-10">
+          <h5 style="color: #4caf50; margin: 0 0 4px 0;">✅ Strengths</h5>
+          <div *ngFor="let s of risk.strengths" style="font-size: 13px; color: #666; padding: 2px 0;">• {{ s }}</div>
+        </div>
+        <div *ngIf="risk.key_concerns?.length > 0" class="m-t-10">
+          <h5 style="color: #f44336; margin: 0 0 4px 0;">⚠️ Concerns</h5>
+          <div *ngFor="let c of risk.key_concerns" style="font-size: 13px; color: #666; padding: 2px 0;">• {{ c }}</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+  </div>
+</div>

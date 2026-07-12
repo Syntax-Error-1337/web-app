@@ -1,0 +1,183 @@
+<div class="container m-b-20">
+  <mat-card class="m-b-20" style="background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);">
+    <mat-card-header>
+      <mat-icon mat-card-avatar style="font-size: 32px; height: 32px; width: 32px; color: #1976d2;">sync_alt</mat-icon>
+      <mat-card-title>System Migration</mat-card-title>
+      <mat-card-subtitle>Migrate data from any source system to Mifos X with AI-powered schema mapping</mat-card-subtitle>
+    </mat-card-header>
+  </mat-card>
+
+  <mat-card class="m-b-20">
+    <mat-card-content>
+      <!-- Upload Dropzone -->
+      <div class="upload-zone" (click)="triggerFileInput()" (drop)="onDrop($event)" (dragover)="onDragOver($event)">
+        <input id="mig-file" type="file" accept=".csv,.xlsx,.xls,.json" style="display: none" (change)="onFileSelected($event)">
+        <mat-icon style="font-size: 48px; height: 48px; width: 48px; color: #9e9e9e; margin-bottom: 16px;">drive_folder_upload</mat-icon>
+        <div *ngIf="file">
+          <h3 style="color: #1976d2; margin: 0;">✅ {{ file.name }}</h3>
+          <p style="color: #666;">{{ (file.size / 1024).toFixed(1) }} KB</p>
+        </div>
+        <div *ngIf="!file">
+          <h3 style="margin: 0; color: #424242;">Drop source data file or click to browse</h3>
+          <p style="color: #666;">Supports CSV, Excel, JSON</p>
+        </div>
+      </div>
+
+      <button mat-raised-button color="primary" class="m-t-20" style="width: 100%; padding: 8px 0; font-size: 16px;" (click)="handleUpload()" [disabled]="!file || loading === 'upload'">
+        <mat-icon *ngIf="loading !== 'upload'">cloud_upload</mat-icon>
+        <mat-spinner *ngIf="loading === 'upload'" diameter="20" style="display: inline-block; margin-right: 8px; vertical-align: middle;"></mat-spinner>
+        {{ loading === 'upload' ? 'Uploading...' : 'Upload & Preview' }}
+      </button>
+
+      <div *ngIf="error" class="error-msg m-t-20">
+        <mat-icon>error</mat-icon> {{ error }}
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Data Preview -->
+  <div *ngIf="uploadResult" class="m-b-20">
+    <h3 style="color: #424242; border-bottom: 1px solid #ccc; padding-bottom: 8px;">Source Data Preview</h3>
+    
+    <mat-card>
+      <mat-card-content style="overflow-x: auto; padding: 0;">
+        <table class="mat-table preview-table" style="width: 100%;">
+          <thead>
+            <tr class="mat-header-row">
+              <th class="mat-header-cell" *ngFor="let col of uploadResult.columns">{{ col }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="mat-row" *ngFor="let row of (uploadResult.preview | slice:0:10)">
+              <td class="mat-cell" *ngFor="let col of uploadResult.columns">{{ row[col] }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </mat-card-content>
+    </mat-card>
+
+    <div class="layout-row gap-20px m-t-20">
+      <div class="metric-box flex-25">
+        <div class="metric-label">Rows</div>
+        <div class="metric-val">{{ uploadResult.rows }}</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Columns</div>
+        <div class="metric-val">{{ uploadResult.column_count }}</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Filled Cells</div>
+        <div class="metric-val" style="color: #10b981;">{{ uploadResult.filled_pct }}%</div>
+      </div>
+      <div class="metric-box flex-25">
+        <div class="metric-label">Data Types Detected</div>
+        <div class="metric-val">{{ uploadResult.dtype_count }}</div>
+      </div>
+    </div>
+
+    <!-- Quality Charts -->
+    <h3 style="color: #424242; border-bottom: 1px solid #ccc; padding-bottom: 8px; margin-top: 32px;">Data Quality Overview</h3>
+    <div class="layout-row gap-20px m-b-20" style="align-items: stretch;">
+      <mat-card style="flex: 1;">
+        <mat-card-header>
+          <mat-card-title style="font-size: 16px;">Column Completeness</mat-card-title>
+        </mat-card-header>
+        <mat-card-content style="height: 250px; padding-top: 16px;">
+          <canvas id="completenessChart"></canvas>
+        </mat-card-content>
+      </mat-card>
+      <mat-card style="flex: 1;">
+        <mat-card-header>
+          <mat-card-title style="font-size: 16px;">Data Type Distribution</mat-card-title>
+        </mat-card-header>
+        <mat-card-content style="height: 250px; padding-top: 16px;">
+          <canvas id="dtypesChart"></canvas>
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <!-- AI Mapping Configuration -->
+    <mat-card class="m-t-20">
+      <mat-card-header>
+        <mat-card-title>AI Schema Mapping</mat-card-title>
+      </mat-card-header>
+      <mat-card-content class="m-t-20">
+        <div class="layout-row gap-20px">
+          <mat-form-field appearance="outline" style="flex: 1;">
+            <mat-label>Target Mifos X Entity</mat-label>
+            <mat-select [(ngModel)]="entityType">
+              <mat-option value="client">Client Profiles</mat-option>
+              <mat-option value="loan">Loan Accounts</mat-option>
+              <mat-option value="savings">Savings Accounts</mat-option>
+              <mat-option value="transaction">Journal Transactions</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <button mat-raised-button color="accent" style="height: 56px; padding: 0 32px;" (click)="handleMap()" [disabled]="loading === 'map'">
+            <mat-icon *ngIf="loading !== 'map'">auto_fix_high</mat-icon>
+            <mat-spinner *ngIf="loading === 'map'" diameter="20" style="display: inline-block; margin-right: 8px; vertical-align: middle;"></mat-spinner>
+            Auto-Map Columns
+          </button>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- Mapping Results -->
+  <mat-card *ngIf="mapping" class="m-t-20">
+    <mat-card-header>
+      <mat-card-title>Generated Mapping</mat-card-title>
+    </mat-card-header>
+    <mat-card-content class="m-t-20">
+      <div class="grid-table m-b-20">
+        <div class="grid-row" style="background: #f5f5f5; font-weight: bold;">
+          <div class="grid-col-label" style="flex: 1 1 30%;">Source Column</div>
+          <div class="grid-col-label" style="flex: 1 1 30%;">Target Mifos Field</div>
+          <div class="grid-col-label" style="flex: 1 1 20%;">Confidence</div>
+          <div class="grid-col-label" style="flex: 1 1 20%;">Transformation</div>
+        </div>
+        <div class="grid-row" *ngFor="let mKey of getMappingKeys()">
+          <div class="grid-col-val" style="flex: 1 1 30%; font-weight: 500;">{{ mKey }}</div>
+          <div class="grid-col-val" style="flex: 1 1 30%; color: #1976d2;">{{ mapping[mKey].target_field || 'Unmapped' }}</div>
+          <div class="grid-col-val" style="flex: 1 1 20%;">
+            <mat-progress-bar mode="determinate" [value]="(mapping[mKey].confidence || 0) * 100" 
+              [color]="(mapping[mKey].confidence || 0) > 0.8 ? 'primary' : 'warn'">
+            </mat-progress-bar>
+          </div>
+          <div class="grid-col-val" style="flex: 1 1 20%; font-size: 11px; color: #666;">
+            {{ mapping[mKey].transformation || 'None' }}
+          </div>
+        </div>
+      </div>
+
+      <button mat-raised-button color="primary" style="width: 100%; padding: 8px 0; font-size: 16px;" (click)="handleTransform()" [disabled]="loading === 'transform'">
+        <mat-icon *ngIf="loading !== 'transform'">transform</mat-icon>
+        <mat-spinner *ngIf="loading === 'transform'" diameter="20" style="display: inline-block; margin-right: 8px; vertical-align: middle;"></mat-spinner>
+        {{ loading === 'transform' ? 'Transforming...' : 'Execute Transformation' }}
+      </button>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Final Results -->
+  <mat-card *ngIf="transformResult" class="m-t-20" style="border: 1px solid #4caf50;">
+    <mat-card-header>
+      <mat-icon mat-card-avatar style="color: #4caf50; font-size: 32px; width: 32px; height: 32px;">check_circle</mat-icon>
+      <mat-card-title>Transformation Complete</mat-card-title>
+      <mat-card-subtitle>Successfully generated {{ transformResult.payloads?.length }} Mifos API Payloads</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content class="m-t-20">
+      <div class="layout-row gap-20px">
+        <button mat-stroked-button color="primary" (click)="downloadPayloads('json')">
+          <mat-icon>data_object</mat-icon> Download JSON
+        </button>
+        <button mat-stroked-button color="primary" (click)="downloadPayloads('csv')">
+          <mat-icon>table_view</mat-icon> Download CSV
+        </button>
+      </div>
+
+      <div class="m-t-20">
+        <h4 style="color: #666;">Preview Payload (first row)</h4>
+        <pre class="json-viewer">{{ transformResult.payloads[0] | json }}</pre>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>

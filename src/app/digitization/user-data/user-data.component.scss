@@ -1,0 +1,55 @@
+.m-b-20 { margin-bottom: 20px; }
+.m-t-20 { margin-top: 20px; }
+.m-t-10 { margin-top: 10px; }
+.m-l-10 { margin-left: 10px; }
+.p-20 { padding: 20px; }
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+.flex-center { display: flex; justify-content: center; align-items: center; }
+
+.layout-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.gap-20px { gap: 20px; }
+.align-center { align-items: center; }
+.align-end { align-items: flex-end; }
+.justify-space-between { justify-content: space-between; }
+
+.flex-25 { flex: 1 1 calc(25% - 20px); min-width: 200px; }
+.flex-33 { flex: 1 1 calc(33.333% - 20px); min-width: 250px; }
+.flex-50 { flex: 1 1 calc(50% - 20px); min-width: 300px; }
+.flex-100 { flex: 1 1 100%; }
+
+.hover-row {
+  cursor: pointer;
+  transition: background-color 0.2s;
+  &:hover { background-color: #f5f5f5; }
+}
+
+.metric-box {
+  background: #fdfdfd;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+}
+.metric-label {
+  font-size: 13px;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+.metric-val {
+  font-size: 20px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: bold;
+}

@@ -1,0 +1,383 @@
+<div class="container m-b-20" *ngIf="selectedUser && (profile || profileLoading)">
+  <div class="layout-row layout-lt-md-column align-end gap-2percent m-b-20">
+    <button mat-raised-button color="primary" (click)="selectedUser = null; profile = null">
+      <mat-icon class="m-r-10">arrow_back</mat-icon> Back to Users
+    </button>
+  </div>
+
+  <mat-card *ngIf="profileLoading" class="m-b-20" style="text-align: center; padding: 3rem;">
+    <mat-card-content>
+      <mat-spinner diameter="30" style="margin: 0 auto 1rem;"></mat-spinner>
+      Loading full profile...
+    </mat-card-content>
+  </mat-card>
+
+  <ng-container *ngIf="!profileLoading && profile">
+    <mat-card class="m-b-20">
+      <mat-card-content>
+        <div class="layout-row align-center-start gap-20px m-b-20" style="border-bottom: 1px solid #eee; padding-bottom: 1rem;">
+          <mat-icon style="font-size: 3rem; width: 3rem; height: 3rem; color: #1976d2;">account_circle</mat-icon>
+          <div>
+            <h2 style="margin: 0; color: #424242;">{{ profile.user.full_name }}</h2>
+            <p style="color: #666; margin: 4px 0 0 0;">{{ profile.user.bank_name || 'No bank' }} • {{ profile.user.account_type || 'Savings' }} • {{ profile.user.currency || 'USD' }}</p>
+          </div>
+        </div>
+
+        <div class="layout-row gap-20px m-b-20">
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; border-radius: 4px; border: 1px solid #e0e0e0; text-align: center;">
+            <div style="font-size: 0.75rem; color: #757575; text-transform: uppercase;">Balance</div>
+            <div style="font-size: 1.5rem; font-weight: 500; color: #4caf50;">{{ getCurrencySymbol(profile.user.currency) }}{{ (profile.user.current_balance || 0) | number:'1.0-0' }}</div>
+          </div>
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; border-radius: 4px; border: 1px solid #e0e0e0; text-align: center;">
+            <div style="font-size: 0.75rem; color: #757575; text-transform: uppercase;">Monthly Income</div>
+            <div style="font-size: 1.5rem; font-weight: 500;">{{ getCurrencySymbol(profile.user.currency) }}{{ (profile.user.avg_monthly_income || 0) | number:'1.0-0' }}</div>
+          </div>
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; border-radius: 4px; border: 1px solid #e0e0e0; text-align: center;">
+            <div style="font-size: 0.75rem; color: #757575; text-transform: uppercase;">Monthly Expense</div>
+            <div style="font-size: 1.5rem; font-weight: 500; color: #ff9800;">{{ getCurrencySymbol(profile.user.currency) }}{{ (profile.user.avg_monthly_expense || 0) | number:'1.0-0' }}</div>
+          </div>
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; border-radius: 4px; border: 1px solid #e0e0e0; text-align: center;">
+            <div style="font-size: 0.75rem; color: #757575; text-transform: uppercase;">Risk Level</div>
+            <div style="font-size: 1.5rem; font-weight: 500;" [style.color]="getRiskColor(profile.user.risk_level)">
+              {{ profile.user.risk_level || 'Unknown' }}
+            </div>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <div class="layout-row gap-20px m-b-20">
+      <mat-card class="flex-50">
+        <mat-card-header>
+          <mat-card-title>Account Details</mat-card-title>
+        </mat-card-header>
+        <mat-card-content class="m-t-20" style="font-size: 14px;">
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee;">
+            <span style="font-weight: 500; color: #424242;">Email</span><span>{{ profile.user.email || '—' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee;">
+            <span style="font-weight: 500; color: #424242;">Phone</span><span>{{ profile.user.phone || '—' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee;">
+            <span style="font-weight: 500; color: #424242;">Account No.</span><span>{{ profile.user.account_number || '—' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee;">
+            <span style="font-weight: 500; color: #424242;">Bank</span><span>{{ profile.user.bank_name || '—' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee;">
+            <span style="font-weight: 500; color: #424242;">Credit Score</span><span>{{ profile.user.credit_score || '—' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee;">
+            <span style="font-weight: 500; color: #424242;">Total Loans</span><span>{{ getCurrencySymbol(profile.user.currency) }}{{ (profile.user.total_loans || 0) | number:'1.0-0' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee;">
+            <span style="font-weight: 500; color: #424242;">Total Deposits</span><span>{{ getCurrencySymbol(profile.user.currency) }}{{ (profile.user.total_deposits || 0) | number:'1.0-0' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0;">
+            <span style="font-weight: 500; color: #424242;">Last Transaction</span><span>{{ profile.user.last_transaction_date || '—' }}</span>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card class="flex-50">
+        <mat-card-header>
+          <mat-card-title>Risk Profile</mat-card-title>
+        </mat-card-header>
+        <mat-card-content class="m-t-20">
+          <div style="width: 100%; height: 280px; position: relative;">
+            <canvas id="riskRadarChart"></canvas>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <h2 class="mat-h2 m-t-20">Linked Documents ({{ profile.documents.length }})</h2>
+
+    <mat-card *ngIf="profile.documents.length === 0" class="m-b-20">
+      <mat-card-content class="p-20 text-center">
+        <p style="color: #666; margin: 0;">No documents linked yet. Use the button below to link a cached document.</p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card *ngFor="let doc of profile.documents; let i = index" class="m-b-20" style="border-left: 4px solid #1976d2;">
+      <mat-card-content>
+        <div class="layout-row justify-space-between align-center m-b-20">
+          <div class="layout-row align-center gap-10px">
+            <mat-icon color="primary">description</mat-icon>
+            <div>
+              <h3 class="mat-h3" style="margin: 0;">{{ doc.filename || 'Document' }}</h3>
+              <div style="font-size: 12px; color: #757575;">{{ doc.doc_type }} • {{ doc.created_at | date:'shortDate' }}</div>
+            </div>
+          </div>
+          <div class="layout-row gap-10px">
+            <mat-chip-set>
+              <mat-chip *ngIf="doc.risk_data" [style.background-color]="getRiskColor(doc.risk_data.risk_level) + '22'" [style.color]="getRiskColor(doc.risk_data.risk_level)">
+                Risk: {{ doc.risk_data.risk_level }} ({{ doc.risk_data.overall_risk_score }}%)
+              </mat-chip>
+              <mat-chip *ngIf="doc.risk_data?.recommendation" [style.background-color]="doc.risk_data.recommendation === 'Approved' ? '#e8f5e9' : doc.risk_data.recommendation === 'Reject' ? '#ffebee' : '#fff3e0'" [style.color]="doc.risk_data.recommendation === 'Approved' ? '#4caf50' : doc.risk_data.recommendation === 'Reject' ? '#f44336' : '#ff9800'">
+                {{ doc.risk_data.recommendation }}
+              </mat-chip>
+            </mat-chip-set>
+          </div>
+        </div>
+
+        <div *ngIf="doc.risk_data" class="layout-row gap-20px m-b-20">
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; text-align: center; border-radius: 4px;">
+            <div style="font-size: 12px; color: #757575;">Risk Score</div>
+            <div style="font-size: 20px; font-weight: 500;" [style.color]="getRiskColor(doc.risk_data.risk_level)">{{ doc.risk_data.overall_risk_score }}%</div>
+          </div>
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; text-align: center; border-radius: 4px;">
+            <div style="font-size: 12px; color: #757575;">Stability</div>
+            <div style="font-size: 20px; font-weight: 500; color: #1976d2;">{{ doc.risk_data.financial_stability_score }}%</div>
+          </div>
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; text-align: center; border-radius: 4px;">
+            <div style="font-size: 12px; color: #757575;">Level</div>
+            <div style="font-size: 16px; font-weight: 500; margin-top: 4px;" [style.color]="getRiskColor(doc.risk_data.risk_level)">{{ doc.risk_data.risk_level }}</div>
+          </div>
+          <div class="flex-25" style="padding: 1rem; background: #f9fafb; text-align: center; border-radius: 4px;">
+            <div style="font-size: 12px; color: #757575;">Decision</div>
+            <div style="font-size: 16px; font-weight: 500; margin-top: 4px;">{{ doc.risk_data.recommendation }}</div>
+          </div>
+        </div>
+
+        <ng-container *ngIf="doc.bank_metrics">
+          <div class="layout-row gap-20px m-b-20">
+            <div class="flex-33" style="padding: 1rem; background: #f9fafb; text-align: center; border-radius: 4px;">
+              <div style="font-size: 12px; color: #757575;">Total Credits</div>
+              <div style="font-size: 18px; font-weight: 500; color: #4caf50;">{{ getCurrencySymbol(doc.currency || profile.user.currency) }}{{ (doc.bank_metrics.total_credits || 0) | number:'1.0-0' }}</div>
+            </div>
+            <div class="flex-33" style="padding: 1rem; background: #f9fafb; text-align: center; border-radius: 4px;">
+              <div style="font-size: 12px; color: #757575;">Total Debits</div>
+              <div style="font-size: 18px; font-weight: 500; color: #f44336;">{{ getCurrencySymbol(doc.currency || profile.user.currency) }}{{ (doc.bank_metrics.total_debits || 0) | number:'1.0-0' }}</div>
+            </div>
+            <div class="flex-33" style="padding: 1rem; background: #f9fafb; text-align: center; border-radius: 4px;">
+              <div style="font-size: 12px; color: #757575;">Net Flow</div>
+              <div style="font-size: 18px; font-weight: 500;" [style.color]="(doc.bank_metrics.net_flow || 0) >= 0 ? '#4caf50' : '#f44336'">{{ getCurrencySymbol(doc.currency || profile.user.currency) }}{{ (doc.bank_metrics.net_flow || 0) | number:'1.0-0' }}</div>
+            </div>
+          </div>
+          <div style="margin-top: 1rem; width: 100%; height: 200px; position: relative;">
+            <canvas [id]="'barChart-' + doc.hash"></canvas>
+          </div>
+        </ng-container>
+
+        <mat-expansion-panel *ngIf="doc.extracted_fields" class="m-t-20 mat-elevation-z0" style="border: 1px solid #e0e0e0;">
+          <mat-expansion-panel-header>
+            <mat-panel-title>View Extracted Fields</mat-panel-title>
+          </mat-expansion-panel-header>
+          <pre style="margin: 0; max-height: 200px; overflow-y: auto; font-size: 12px; background: #f5f5f5; padding: 8px;">{{ doc.extracted_fields | json }}</pre>
+        </mat-expansion-panel>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card *ngIf="cachedDocs.length > 0" class="m-b-20">
+      <mat-card-header>
+        <mat-card-title>Link Cached Document</mat-card-title>
+      </mat-card-header>
+      <mat-card-content class="m-t-20 layout-row gap-10px flex-wrap">
+        <button mat-stroked-button color="primary" *ngFor="let d of cachedDocs" [disabled]="linkingDoc" (click)="linkDocument(d.hash)">
+          <mat-icon>link</mat-icon> {{ d.filename || (d.hash | slice:0:8) }} ({{ d.doc_type?.split('(')[0]?.trim() || 'Doc' }})
+        </button>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card *ngIf="profile.user.notes" class="m-b-20">
+      <mat-card-header>
+        <mat-card-title>Notes</mat-card-title>
+      </mat-card-header>
+      <mat-card-content class="m-t-20">
+        <p style="color: #666; font-size: 14px; margin: 0;">{{ profile.user.notes }}</p>
+      </mat-card-content>
+    </mat-card>
+  </ng-container>
+</div>
+
+
+<div *ngIf="!selectedUser">
+  <div class="container m-b-20 layout-row align-end gap-20px">
+    <div class="in-block">
+      <button mat-raised-button color="primary" (click)="showForm = !showForm">
+        <mat-icon class="m-r-10">{{ showForm ? 'close' : 'add' }}</mat-icon>
+        {{ showForm ? 'Cancel' : 'Add New User' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="container">
+    <mat-card *ngIf="showForm" class="m-b-20">
+      <mat-card-content>
+        <form (ngSubmit)="handleSubmit()" class="m-t-20">
+          <div class="layout-row gap-20px">
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Full Name *</mat-label>
+              <input matInput type="text" [(ngModel)]="form.full_name" name="full_name" required />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Email</mat-label>
+              <input matInput type="email" [(ngModel)]="form.email" name="email" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Phone</mat-label>
+              <input matInput type="tel" [(ngModel)]="form.phone" name="phone" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Account Number</mat-label>
+              <input matInput type="text" [(ngModel)]="form.account_number" name="account_number" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Bank Name</mat-label>
+              <input matInput type="text" [(ngModel)]="form.bank_name" name="bank_name" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Currency</mat-label>
+              <input matInput type="text" [(ngModel)]="form.currency" name="currency" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Current Balance</mat-label>
+              <input matInput type="number" [(ngModel)]="form.current_balance" name="current_balance" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Avg Monthly Income</mat-label>
+              <input matInput type="number" [(ngModel)]="form.avg_monthly_income" name="avg_monthly_income" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Avg Monthly Expense</mat-label>
+              <input matInput type="number" [(ngModel)]="form.avg_monthly_expense" name="avg_monthly_expense" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Credit Score</mat-label>
+              <input matInput type="number" [(ngModel)]="form.credit_score" name="credit_score" />
+            </mat-form-field>
+            
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Account Type</mat-label>
+              <mat-select [(ngModel)]="form.account_type" name="account_type">
+                <mat-option *ngFor="let t of ['Savings', 'Current', 'Fixed Deposit', 'Recurring', 'Joint']" [value]="t">{{t}}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="flex-33">
+              <mat-label>Risk Level</mat-label>
+              <mat-select [(ngModel)]="form.risk_level" name="risk_level">
+                <mat-option *ngFor="let r of ['Unknown', 'Low', 'Medium', 'High']" [value]="r">{{r}}</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="flex-100">
+              <mat-label>Notes</mat-label>
+              <textarea matInput rows="2" [(ngModel)]="form.notes" name="notes"></textarea>
+            </mat-form-field>
+          </div>
+          <div class="layout-row align-end gap-10px">
+            <button mat-raised-button color="primary" type="submit">Save User</button>
+          </div>
+        </form>
+      </mat-card-content>
+    </mat-card>
+
+    <div class="layout-row gap-20px m-b-20" *ngIf="users.length > 0">
+      <mat-card class="flex-25 text-center">
+        <mat-card-content class="p-20">
+          <div style="font-size: 14px; color: #757575;">Total Users</div>
+          <div style="font-size: 24px; font-weight: 500; color: #1976d2; margin-top: 8px;">{{ users.length }}</div>
+        </mat-card-content>
+      </mat-card>
+      <mat-card class="flex-25 text-center">
+        <mat-card-content class="p-20">
+          <div style="font-size: 14px; color: #757575;">Avg Balance</div>
+          <div style="font-size: 24px; font-weight: 500; margin-top: 8px;">${{ getAvgBalance() }}</div>
+        </mat-card-content>
+      </mat-card>
+      <mat-card class="flex-25 text-center">
+        <mat-card-content class="p-20">
+          <div style="font-size: 14px; color: #757575;">High Risk</div>
+          <div style="font-size: 24px; font-weight: 500; color: #f44336; margin-top: 8px;">{{ getHighRiskCount() }}</div>
+        </mat-card-content>
+      </mat-card>
+      <mat-card class="flex-25 text-center">
+        <mat-card-content class="p-20">
+          <div style="font-size: 14px; color: #757575;">Low Risk</div>
+          <div style="font-size: 24px; font-weight: 500; color: #4caf50; margin-top: 8px;">{{ getLowRiskCount() }}</div>
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <div class="layout-row gap-20px m-b-20">
+      <mat-form-field class="flex-fill">
+        <mat-label>Filter users by name, bank, risk level...</mat-label>
+        <input matInput [(ngModel)]="userSearch" (ngModelChange)="currentPage = 1" />
+      </mat-form-field>
+    </div>
+
+    <div *ngIf="loading" style="text-align: center; padding: 2rem;">
+      <mat-spinner diameter="30" style="margin: 0 auto;"></mat-spinner>
+    </div>
+
+    <mat-card *ngIf="!loading && users.length === 0" style="text-align: center; background: #f9fafb;">
+      <mat-card-content class="p-20">
+        <div style="font-size: 3rem; margin-bottom: 1rem; color: #bdbdbd;">
+          <mat-icon style="font-size: 3rem; width: 3rem; height: 3rem;">group</mat-icon>
+        </div>
+        <p style="color: #666; margin: 0;">No users found.</p>
+      </mat-card-content>
+    </mat-card>
+
+    <div class="mat-elevation-z8 m-b-20" *ngIf="!loading && users.length > 0" style="overflow-x: auto;">
+      <table class="mat-table" style="width: 100%; white-space: nowrap;">
+        <thead>
+          <tr class="mat-header-row">
+            <th class="mat-header-cell" style="padding: 0 16px;">Name</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Bank</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Account</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Currency</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Balance</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Income</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Risk</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Score</th>
+            <th class="mat-header-cell" style="padding: 0 16px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="mat-row hover-row" *ngFor="let u of getFilteredUsers()">
+            <td class="mat-cell" style="padding: 0 16px;">
+              <a href="javascript:void(0)" (click)="openProfile(u)" style="color: #1976d2; font-weight: 500; text-decoration: none;">
+                {{ u.full_name }}
+              </a>
+            </td>
+            <td class="mat-cell" style="padding: 0 16px;">{{ u.bank_name || '—' }}</td>
+            <td class="mat-cell" style="padding: 0 16px; font-family: monospace; color: #616161;">{{ u.account_number || '—' }}</td>
+            <td class="mat-cell" style="padding: 0 16px;">
+              <span class="badge" style="background: rgba(25, 118, 210, 0.1); color: #1976d2;">{{ u.currency || 'USD' }}</span>
+            </td>
+            <td class="mat-cell" style="padding: 0 16px; font-weight: 600;">
+              {{ getCurrencySymbol(u.currency) }}{{ (u.current_balance || 0) | number:'1.0-0' }}
+            </td>
+            <td class="mat-cell" style="padding: 0 16px;">{{ getCurrencySymbol(u.currency) }}{{ (u.avg_monthly_income || 0) | number:'1.0-0' }}</td>
+            <td class="mat-cell" style="padding: 0 16px;">
+              <span class="badge" [style.background]="getRiskColor(u.risk_level) + '22'" [style.color]="getRiskColor(u.risk_level)">
+                {{ u.risk_level || 'Unknown' }}
+              </span>
+            </td>
+            <td class="mat-cell" style="padding: 0 16px;">{{ u.credit_score || '—' }}</td>
+            <td class="mat-cell" style="padding: 0 16px;">
+              <button mat-icon-button color="primary" (click)="openProfile(u)" matTooltip="View Profile">
+                <mat-icon>visibility</mat-icon>
+              </button>
+              <button mat-icon-button color="warn" (click)="handleDelete(u.id)" matTooltip="Delete User">
+                <mat-icon>delete</mat-icon>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      
+      <!-- Basic Pagination UI -->
+      <div *ngIf="getTotalPages() > 1" class="layout-row justify-space-between align-center p-20" style="border-top: 1px solid #e0e0e0;">
+        <button mat-stroked-button [disabled]="currentPage === 1" (click)="setPage(currentPage - 1)">Previous</button>
+        <span style="font-size: 14px; color: #666;">Page {{ currentPage }} of {{ getTotalPages() }}</span>
+        <button mat-stroked-button [disabled]="currentPage === getTotalPages()" (click)="setPage(currentPage + 1)">Next</button>
+      </div>
+    </div>
+  </div>
+</div>

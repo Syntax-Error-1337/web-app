@@ -1,0 +1,305 @@
+<div class="chatbot-wrapper" [class.widget-mode]="isWidgetMode">
+  
+  <!-- History & Document Sidebar (Hidden in widget mode unless toggled) -->
+  <div class="chat-sidebar" *ngIf="!isWidgetMode || showHistorySidebar">
+    
+    <!-- Document Selection Section -->
+    <div class="sidebar-header" style="background: #1e293b; color: white;">
+      <h3 style="margin: 0; font-size: 14px; font-weight: 600;">📂 Documents ({{ docs.length }})</h3>
+    </div>
+    <div class="sidebar-content" style="max-height: 200px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+      <div *ngIf="docs.length === 0" style="padding: 16px; text-align: center; color: #94a3b8; font-size: 13px;">
+        No documents loaded.
+      </div>
+      <div class="session-item" *ngFor="let doc of docs"
+           [class.active]="selectedDoc === doc.hash"
+           (click)="selectedDoc = selectedDoc === doc.hash ? '' : doc.hash; loadChatSessions()"
+           style="border: 1px solid transparent;"
+           [style.borderColor]="selectedDoc === doc.hash ? '#38bdf8' : 'transparent'">
+        <mat-icon style="font-size: 18px; height: 18px; width: 18px; margin-right: 8px; color: #64748b;">
+          {{ doc.has_bank_metrics ? 'account_balance' : 'description' }}
+        </mat-icon>
+        <div class="session-info">
+          <div class="session-title">{{ doc.filename }}</div>
+          <div class="session-date">{{ doc.doc_type || 'Unknown' }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat History Section -->
+    <div class="sidebar-header">
+      <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 4px;">💬 Chat History</h3>
+      <div style="display: flex; gap: 4px;">
+        <button mat-icon-button (click)="startNewChat()" matTooltip="New Chat" style="color: #38bdf8;">
+          <mat-icon>add_comment</mat-icon>
+        </button>
+        <button *ngIf="chatSessions.length > 0" mat-icon-button (click)="clearAllHistory()" matTooltip="Clear All" style="color: #ef4444;">
+          <mat-icon>delete_sweep</mat-icon>
+        </button>
+      </div>
+    </div>
+
+    <div class="sidebar-content">
+      <div *ngIf="loadingSessions" style="padding: 16px; text-align: center;">
+        <mat-spinner diameter="24" style="margin: 0 auto;"></mat-spinner>
+      </div>
+      
+      <div *ngIf="!loadingSessions && chatSessions.length === 0" style="padding: 16px; text-align: center; color: #94a3b8; font-size: 13px;">
+        No previous chats.
+      </div>
+
+      <div class="session-item" *ngFor="let sess of chatSessions" 
+           [class.active]="sess.session_id === sessionId"
+           (click)="switchSession(sess)">
+        <mat-icon style="font-size: 18px; height: 18px; width: 18px; margin-right: 8px; color: #64748b;">
+          chat
+        </mat-icon>
+        <div class="session-info">
+          <div class="session-title">{{ sess.title || 'Conversation' }}</div>
+          <div class="session-date">{{ sess.updated_at | date:'shortDate' }}</div>
+        </div>
+        <button mat-icon-button class="delete-btn" (click)="deleteSession(sess, $event)">
+          <mat-icon style="font-size: 16px;">delete</mat-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Chat Area -->
+  <div class="chat-main" [style.height]="isWidgetMode ? '100%' : 'calc(100vh - 160px)'" [class.m-b-20]="!isWidgetMode">
+    
+    <!-- Global Header -->
+    <mat-card *ngIf="!isWidgetMode" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: white; margin-bottom: 0; border-radius: 12px 12px 0 0; text-align: center;">
+      <mat-card-header style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding: 24px 16px; position: relative;">
+        
+        <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+          <mat-icon style="font-size: 48px; height: 48px; width: 48px; color: #56CCF2; margin-right: 12px;">smart_toy</mat-icon>
+          <div style="text-align: left;">
+            <mat-card-title style="color: white; font-size: 24px; font-weight: 500; line-height: 1.2;">MifosAI Banking Assistant</mat-card-title>
+            <mat-card-subtitle style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Document-aware AI assistant for banking, loans, expenses & financial planning</mat-card-subtitle>
+          </div>
+        </div>
+        
+        <div *ngIf="selectedDoc" style="position: absolute; top: 16px; right: 16px; background: rgba(47, 128, 237, 0.15); border: 1px solid rgba(47, 128, 237, 0.3); padding: 6px 12px; border-radius: 6px; display: flex; align-items: center; gap: 8px; font-size: 13px;">
+          <mat-icon style="font-size: 16px; height: 16px; width: 16px; color: #56CCF2;">description</mat-icon>
+          <span style="font-weight: 600;">Active Document</span>
+        </div>
+      </mat-card-header>
+    </mat-card>
+
+    <!-- Chat View -->
+    <div style="flex: 1; background: #fafbfd; border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; overflow-y: auto; padding: 20px;" 
+         [style.border-top-left-radius]="isWidgetMode ? '8px' : '0'" 
+         [style.border-top-right-radius]="isWidgetMode ? '8px' : '0'" #chatContainer>
+      
+      <div *ngIf="isWidgetMode" style="display: flex; justify-content: space-between; margin-bottom: 16px;">
+        <button mat-button (click)="showHistorySidebar = !showHistorySidebar" style="font-size: 12px; color: #64748b;">
+          <mat-icon style="font-size: 16px; height: 16px; width: 16px; margin-right: 4px;">history</mat-icon>
+          History
+        </button>
+        <button mat-button (click)="startNewChat()" style="font-size: 12px; color: #38bdf8;">
+          <mat-icon style="font-size: 16px; height: 16px; width: 16px; margin-right: 4px;">add</mat-icon>
+          New Chat
+        </button>
+      </div>
+
+      <div *ngFor="let msg of messages; let i = index" class="chat-message" [ngClass]="{'msg-user': msg.role === 'user', 'msg-ai': msg.role === 'ai'}">
+        <div class="msg-avatar" [ngClass]="{'user-avatar': msg.role === 'user'}">
+          <mat-icon *ngIf="msg.role === 'user'" style="color: #fff;">person</mat-icon>
+          <mat-icon *ngIf="msg.role === 'ai'" style="color: #38bdf8;">smart_toy</mat-icon>
+        </div>
+        
+        <!-- Chat Bubble Content -->
+        <div class="msg-bubble" [ngClass]="{'bubble-user': msg.role === 'user', 'bubble-ai': msg.role === 'ai', 'error-text': msg.isError}" style="width: 100%;">
+          
+          <!-- Markdown Content -->
+          <div class="chat-markdown-body" [innerHTML]="formatMessage(msg.content)"></div>
+
+          <!-- Structured Data Block -->
+          <div *ngIf="msg.structured" class="chat-structured-container">
+            
+            <!-- Summary Metrics -->
+            <div *ngIf="msg.structured.type === 'summary' && msg.structured.metrics" class="chat-metrics-row">
+              <div class="chat-metric-card" style="border-top-color: #27AE60;">
+                <span class="chat-metric-icon">📥</span>
+                <span class="chat-metric-label">Total Credits</span>
+                <span class="chat-metric-value" style="color: #27AE60;">{{ msg.structured.currency_symbol || '₹' }}{{ msg.structured.metrics.total_credits | number }}</span>
+              </div>
+              <div class="chat-metric-card" style="border-top-color: #EB5757;">
+                <span class="chat-metric-icon">📤</span>
+                <span class="chat-metric-label">Total Debits</span>
+                <span class="chat-metric-value" style="color: #EB5757;">{{ msg.structured.currency_symbol || '₹' }}{{ msg.structured.metrics.total_debits | number }}</span>
+              </div>
+              <div class="chat-metric-card" [style.borderTopColor]="msg.structured.metrics.net_flow >= 0 ? '#27AE60' : '#EB5757'">
+                <span class="chat-metric-icon">💹</span>
+                <span class="chat-metric-label">Net Flow</span>
+                <span class="chat-metric-value" [style.color]="msg.structured.metrics.net_flow >= 0 ? '#27AE60' : '#EB5757'">
+                  {{ msg.structured.currency_symbol || '₹' }}{{ msg.structured.metrics.net_flow | number }}
+                </span>
+              </div>
+              <div class="chat-metric-card" style="border-top-color: #2F80ED;">
+                <span class="chat-metric-icon">🏦</span>
+                <span class="chat-metric-label">Avg Balance</span>
+                <span class="chat-metric-value" style="color: #2F80ED;">{{ msg.structured.currency_symbol || '₹' }}{{ msg.structured.metrics.avg_balance | number }}</span>
+              </div>
+            </div>
+
+            <!-- Expense Table -->
+            <div *ngIf="msg.structured.table" class="chat-structured-block">
+              <div class="chat-chart-header">
+                <span class="chat-chart-icon">📋</span>
+                <span>Expense Details</span>
+              </div>
+              <div class="chat-table-wrapper">
+                <table class="chat-data-table">
+                  <thead>
+                    <tr>
+                      <th>Category</th>
+                      <th style="text-align: right;">Amount</th>
+                      <th style="text-align: right;">Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let row of msg.structured.table; let idx = index">
+                      <td>
+                        <span class="chat-category-dot" [style.backgroundColor]="['#2F80ED', '#27AE60', '#EB5757', '#F2C94C', '#6C63FF', '#56CCF2', '#F2994A', '#BB6BD9'][idx % 8]"></span>
+                        {{ row.category }}
+                      </td>
+                      <td style="text-align: right; font-weight: 600;">{{ msg.structured.currency_symbol || '₹' }}{{ row.amount | number }}</td>
+                      <td style="text-align: right;"><span class="chat-pct-badge">{{ row.percentage }}%</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Pie Chart -->
+            <div *ngIf="msg.structured.pie_chart" class="chat-structured-block">
+              <div class="chat-chart-header">
+                <span class="chat-chart-icon">🥧</span>
+                <span>Category Breakdown</span>
+              </div>
+              <div style="height: 280px; width: 100%; position: relative;">
+                <canvas [id]="'pieChart_' + i"></canvas>
+              </div>
+            </div>
+
+            <!-- Trend Chart -->
+            <div *ngIf="msg.structured.trend_chart && msg.structured.trend_chart.length > 0" class="chat-structured-block">
+              <div class="chat-chart-header">
+                <span class="chat-chart-icon">📈</span>
+                <span>{{ getTrendTitle(msg.structured.type) }}</span>
+              </div>
+              <div style="height: 260px; width: 100%; position: relative;">
+                <canvas [id]="'trendChart_' + i"></canvas>
+              </div>
+            </div>
+
+            <!-- Loan Cards -->
+            <div *ngIf="msg.structured.type === 'loan_recommendations' && msg.structured.eligible_products" class="chat-structured-block">
+              <div class="chat-chart-header">
+                <span class="chat-chart-icon">🏦</span>
+                <span>Eligible Loan Products</span>
+              </div>
+              <div class="chat-loan-grid">
+                <div *ngFor="let product of msg.structured.eligible_products" class="chat-loan-card">
+                  <div class="chat-loan-card-header">
+                    <span class="chat-loan-icon">
+                      {{ product.name.includes('Personal') ? '👤' : (product.name.includes('Home') ? '🏠' : (product.name.includes('Business') ? '💼' : '💳')) }}
+                    </span>
+                    <div>
+                      <h4>{{ product.name }}</h4>
+                      <span class="chat-loan-rate">{{ product.interest_rate }}% p.a.</span>
+                    </div>
+                  </div>
+                  <div class="chat-loan-details">
+                    <div class="chat-loan-detail-row">
+                      <span>Max Amount</span>
+                      <strong>{{ msg.structured.currency_symbol || '₹' }}{{ product.max_amount | number }}</strong>
+                    </div>
+                    <div class="chat-loan-detail-row">
+                      <span>Tenure</span>
+                      <strong>{{ product.max_tenure_months || product.tenure_months }} months</strong>
+                    </div>
+                    <div class="chat-loan-detail-row" *ngIf="product.emi_estimate">
+                      <span>Est. EMI</span>
+                      <strong>{{ msg.structured.currency_symbol || '₹' }}{{ product.emi_estimate | number }}</strong>
+                    </div>
+                  </div>
+                  <div class="chat-loan-eligibility" *ngIf="product.eligibility_score">
+                    <div class="chat-loan-eligibility-bar" [style.width.%]="product.eligibility_score > 100 ? 100 : product.eligibility_score"></div>
+                    <span>{{ product.eligibility_score }}% match</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Risk Assessment -->
+            <div *ngIf="msg.structured.type === 'risk_assessment' && msg.structured.risk_data" class="chat-structured-block">
+              <div class="chat-chart-header">
+                <span class="chat-chart-icon">🛡️</span>
+                <span>Risk Assessment</span>
+              </div>
+              <div class="chat-risk-grid">
+                <div class="chat-risk-indicator" [ngClass]="msg.structured.risk_data.risk_level?.toLowerCase()">
+                  <span class="chat-risk-value">{{ msg.structured.risk_data.default_probability }}%</span>
+                  <span class="chat-risk-label">Default Risk</span>
+                  <span class="chat-pct-badge" 
+                        [style.backgroundColor]="msg.structured.risk_data.risk_level === 'Low' ? 'rgba(39,174,96,0.1)' : (msg.structured.risk_data.risk_level === 'High' ? 'rgba(235,87,87,0.1)' : 'rgba(242,201,76,0.1)')"
+                        [style.color]="msg.structured.risk_data.risk_level === 'Low' ? '#27AE60' : (msg.structured.risk_data.risk_level === 'High' ? '#EB5757' : '#c4930a')">
+                    {{ msg.structured.risk_data.risk_level }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Document Ref Footer -->
+            <div *ngIf="msg.documentRef" class="chat-doc-ref">
+               <mat-icon style="font-size: 16px; height: 16px; width: 16px; color: #56CCF2; vertical-align: middle;">description</mat-icon>
+               <span>Based on: <strong>{{ msg.documentRef.filename }}</strong></span>
+            </div>
+
+          </div>
+
+          <!-- Time -->
+          <div class="msg-time" style="padding: 0 16px 8px 16px;">{{ msg.timestamp | date:'shortTime' }}</div>
+        </div>
+      </div>
+
+      <div *ngIf="loading" class="chat-message msg-ai">
+        <div class="msg-avatar">
+          <mat-icon style="color: #38bdf8;">smart_toy</mat-icon>
+        </div>
+        <div class="msg-bubble bubble-ai" style="display: flex; align-items: center; gap: 8px; padding: 12px 16px;">
+          <mat-spinner diameter="16"></mat-spinner>
+          <span>Thinking...</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Input Area -->
+    <div style="background: white; border: 1px solid #e2e8f0; border-radius: 0 0 12px 12px; padding: 16px;">
+      
+      <!-- Quick Prompts (If active doc and no input) -->
+      <div *ngIf="selectedDoc && messages.length <= 1" style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+        <button mat-stroked-button (click)="input = 'Show my expense breakdown'; sendMessage()" style="border-radius: 100px; font-size: 12px; color: #475569;">📊 Expense Breakdown</button>
+        <button mat-stroked-button (click)="input = 'What is my balance trend?'; sendMessage()" style="border-radius: 100px; font-size: 12px; color: #475569;">📈 Balance Trend</button>
+        <button mat-stroked-button (click)="input = 'What loans am I eligible for?'; sendMessage()" style="border-radius: 100px; font-size: 12px; color: #475569;">🏦 Loan Eligibility</button>
+      </div>
+
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <textarea 
+          [(ngModel)]="input" 
+          (keydown)="onKeyDown($event)"
+          placeholder="Ask anything (Press Enter to send)..."
+          style="flex: 1; border: 1px solid #cbd5e1; border-radius: 24px; padding: 12px 16px; font-family: inherit; font-size: 14px; outline: none; resize: none; min-height: 24px; max-height: 120px;"
+          rows="1">
+        </textarea>
+        <button mat-fab color="primary" style="background: #3b82f6; width: 48px; height: 48px;" (click)="sendMessage()" [disabled]="!input.trim() || loading">
+          <mat-icon>send</mat-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

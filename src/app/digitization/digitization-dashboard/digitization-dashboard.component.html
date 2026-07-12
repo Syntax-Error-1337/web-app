@@ -1,0 +1,28 @@
+<div class="container m-b-20" style="padding: 20px; max-width: 1200px; margin: 0 auto;">
+  <mat-card class="m-b-20" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: white; border-radius: 12px; overflow: hidden; margin-bottom: 24px;">
+    <mat-card-header style="padding: 24px;">
+      <div mat-card-avatar style="background: rgba(255,255,255,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; height: 50px; width: 50px; margin-right: 16px;">
+        <mat-icon style="font-size: 32px; height: 32px; width: 32px; color: #38bdf8;">auto_awesome</mat-icon>
+      </div>
+      <div>
+        <mat-card-title style="color: white; font-size: 24px; margin-bottom: 4px;">Mifos AI Digitization Suite</mat-card-title>
+        <mat-card-subtitle style="color: #94a3b8; font-size: 14px;">Next-generation AI services for automated banking, OCR, and risk assessment.</mat-card-subtitle>
+      </div>
+    </mat-card-header>
+  </mat-card>
+
+  <div class="dashboard-grid">
+    <div *ngFor="let s of services" class="service-card" [routerLink]="['/digitization', s.route]">
+      <div class="icon-container" [style.background]="s.color + '22'">
+        <mat-icon [style.color]="s.color">{{ s.matIcon }}</mat-icon>
+      </div>
+      <h3>{{ s.title }}</h3>
+      <p>{{ s.description }}</p>
+      
+      <div class="card-footer" [style.color]="s.color">
+        <span>Launch Service</span>
+        <mat-icon>arrow_forward</mat-icon>
+      </div>
+    </div>
+  </div>
+</div>

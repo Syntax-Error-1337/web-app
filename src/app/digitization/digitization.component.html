@@ -1,0 +1,81 @@
+<div class="layout-container" style="display: flex; min-height: calc(100vh - 64px); position: relative;">
+  <!-- Local Digitization Sidebar -->
+  <div class="digitization-sidebar" [class.collapsed]="!isSidebarOpen">
+    
+    <div class="sidebar-header">
+      <div class="header-content">
+        <mat-icon class="brand-icon">auto_awesome</mat-icon>
+        <h2 class="brand-text">Mifos AI Suite</h2>
+      </div>
+      <button mat-icon-button (click)="toggleSidebar()" class="toggle-btn">
+        <mat-icon>{{ isSidebarOpen ? 'menu_open' : 'menu' }}</mat-icon>
+      </button>
+    </div>
+    
+    <mat-nav-list class="sidebar-nav-list">
+      <a mat-list-item routerLink="/digitization" routerLinkActive="active-link" [routerLinkActiveOptions]="{exact: true}" class="sidebar-item" matTooltip="Dashboard" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon>dashboard</mat-icon>
+        <span class="item-text">Dashboard</span>
+      </a>
+      
+      <div class="sidebar-divider"></div>
+      <div class="nav-section-label">Services</div>
+
+      <a mat-list-item routerLink="/digitization/paper-digitization" routerLinkActive="active-link" class="sidebar-item" matTooltip="Paper Digitization" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon class="icon-blue">document_scanner</mat-icon>
+        <span class="item-text">Paper Digitization</span>
+      </a>
+      
+      <a mat-list-item routerLink="/digitization/ai-chatbot" routerLinkActive="active-link" class="sidebar-item" matTooltip="AI Chatbot" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon class="icon-sky">smart_toy</mat-icon>
+        <span class="item-text">AI Chatbot</span>
+      </a>
+      
+      <a mat-list-item routerLink="/digitization/report-templates" routerLinkActive="active-link" class="sidebar-item" matTooltip="Report Templates" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon class="icon-green">insert_chart</mat-icon>
+        <span class="item-text">Report Templates</span>
+      </a>
+      
+      <a mat-list-item routerLink="/digitization/system-migration" routerLinkActive="active-link" class="sidebar-item" matTooltip="System Migration" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon class="icon-purple">transform</mat-icon>
+        <span class="item-text">System Migration</span>
+      </a>
+      
+      <a mat-list-item routerLink="/digitization/risk-indicator" routerLinkActive="active-link" class="sidebar-item" matTooltip="Risk Indicator" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon class="icon-red">gavel</mat-icon>
+        <span class="item-text">Risk Indicator</span>
+      </a>
+      
+      <a mat-list-item routerLink="/digitization/user-data" routerLinkActive="active-link" class="sidebar-item" matTooltip="User Data" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon class="icon-amber">supervised_user_circle</mat-icon>
+        <span class="item-text">User Data</span>
+      </a>
+    </mat-nav-list>
+  </div>
+
+  <!-- Main Content Area -->
+  <div class="digitization-content" style="flex: 1; background: #f8fafc; overflow-y: auto; overflow-x: hidden; position: relative;">
+    <router-outlet></router-outlet>
+  </div>
+  
+  <!-- Floating AI Bot Icon -->
+  <button mat-fab class="floating-ai-bot" (click)="toggleChatWidget()" matTooltip="Instant AI Support">
+    <mat-icon>{{ isChatWidgetOpen ? 'close' : 'smart_toy' }}</mat-icon>
+  </button>
+
+  <!-- Draggable Chat Widget -->
+  <div *ngIf="isChatWidgetOpen" class="chat-widget-container" cdkDrag cdkDragBoundary=".layout-container">
+    <div class="chat-widget-header" cdkDragHandle>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <mat-icon style="color: #38bdf8;">smart_toy</mat-icon>
+        <span style="font-weight: 600; color: white;">Mifos AI Assistant</span>
+      </div>
+      <button mat-icon-button (click)="toggleChatWidget()" style="color: white; transform: scale(0.8);">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <div class="chat-widget-body">
+      <mifosx-ai-chatbot [isWidgetMode]="true"></mifosx-ai-chatbot>
+    </div>
+  </div>
+</div>
