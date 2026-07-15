@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { AuthenticationService } from '../../core/authentication/authentication.service';
 
 @Injectable({
   providedIn: 'root'
@@ -8,7 +9,7 @@ import { Observable } from 'rxjs';
 export class AiApiService {
   private apiBase = '/api';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private authService: AuthenticationService) {}
 
   // --- Status ---
   getStatus(): Observable<any> {
@@ -94,14 +95,18 @@ export class AiApiService {
       const body: any = { message, session_id: sessionId };
       if (documentHash) body.document_hash = documentHash;
 
-      fetch(`${this.apiBase}/chat`, {
+      fetch(`${this.apiBase}/chat/stream`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify(body)
       }).then(async response => {
-        if (!response.body) throw new Error('ReadableStream not yet supported in this browser.');
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        if (!response.body) throw new Error('ReadableStream not supported in this browser.');
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
@@ -110,18 +115,29 @@ export class AiApiService {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          
-          const lines = buffer.split('\n\n');
-          buffer = lines.pop() || ''; // Keep the incomplete line in the buffer
-          
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const dataStr = line.substring(6);
+
+          const blocks = buffer.split('\n\n');
+          buffer = blocks.pop() || '';
+
+          for (const block of blocks) {
+            if (!block.trim()) continue;
+            const lines = block.split('\n');
+            let eventType = '';
+            let data = '';
+            for (const line of lines) {
+              if (line.startsWith('event:')) eventType = line.substring(6).trim();
+              else if (line.startsWith('data:')) data = line.substring(5).trim();
+            }
+
+            if (eventType === 'metadata') {
               try {
-                observer.next(JSON.parse(dataStr));
-              } catch (e) {
-                // Ignore parse errors on partial chunks
-              }
+                const meta = JSON.parse(data);
+                observer.next({ ...meta, structured: meta.structured || null });
+              } catch (e) {}
+            } else if (eventType === 'token') {
+              observer.next({ response: data });
+            } else if (eventType === 'done') {
+              observer.next({ done: true });
             }
           }
         }
@@ -150,6 +166,19 @@ export class AiApiService {
   deleteAllChatSessions(documentHash?: string): Observable<any> {
     const body = documentHash ? { document_hash: documentHash } : {};
     return this.http.delete(`${this.apiBase}/chat/sessions`, { body });
+  }
+
+  private getAuthHeaders(): { [key: string]: string } {
+    const headers: { [key: string]: string } = {};
+    const credentials = this.authService.getCredentials();
+    if (credentials) {
+      if (credentials.accessToken) {
+        headers['Authorization'] = `Bearer ${credentials.accessToken}`;
+      } else if (credentials.base64EncodedAuthenticationKey) {
+        headers['Authorization'] = `Basic ${credentials.base64EncodedAuthenticationKey}`;
+      }
+    }
+    return headers;
   }
 
   // --- Risk Score ---

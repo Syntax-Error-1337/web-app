@@ -198,14 +198,14 @@
             <div class="glass-card" *ngIf="expensePieData">
               <h4 style="margin-bottom: 0.5rem; font-size: 0.85rem;">🥧 Expense Category Breakdown</h4>
               <div style="height: 280px;">
-                <canvas baseChart [data]="expensePieData" [options]="commonOptions" [type]="'pie'"></canvas>
+                <canvas #expensePieCanvas></canvas>
               </div>
             </div>
-            
+
             <div class="glass-card" *ngIf="incomeExpenseDonutData">
               <h4 style="margin-bottom: 0.5rem; font-size: 0.85rem;">🍩 Income vs Expense</h4>
               <div style="height: 280px;">
-                <canvas baseChart [data]="incomeExpenseDonutData" [options]="commonOptions" [type]="'doughnut'"></canvas>
+                <canvas #incomeExpenseDonutCanvas></canvas>
               </div>
             </div>
           </div>
@@ -213,7 +213,7 @@
           <div class="glass-card mb-3" *ngIf="monthlyCashFlowBarData">
             <h4 style="margin-bottom: 0.5rem; font-size: 0.85rem;">📊 Monthly Cash Flow Analysis</h4>
             <div style="height: 260px;">
-              <canvas baseChart [data]="monthlyCashFlowBarData" [options]="commonOptions" [type]="'bar'"></canvas>
+              <canvas #monthlyCashFlowBarCanvas></canvas>
             </div>
           </div>
         </ng-container>

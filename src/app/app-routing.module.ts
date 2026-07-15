@@ -29,6 +29,10 @@ const routes: Routes = [
     loadChildren: () => import('./accounting/accounting.module').then((m) => m.AccountingModule)
   },
   {
+    path: 'digitization',
+    loadChildren: () => import('./digitization/digitization.module').then((m) => m.DigitizationModule)
+  },
+  {
     path: 'centers',
     loadChildren: () => import('./centers/centers.module').then((m) => m.CentersModule)
   },

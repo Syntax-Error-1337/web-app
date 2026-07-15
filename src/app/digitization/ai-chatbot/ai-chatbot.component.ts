@@ -20,17 +20,12 @@ export class AiChatbotComponent implements OnInit, AfterViewChecked {
   messages: any[] = [];
   input: string = '';
   loading: boolean = false;
-  docs: any[] = [];
-  users: any[] = [];
-  
+
   // Session State
   sessionId: string = '';
   chatSessions: any[] = [];
   loadingSessions: boolean = false;
   showHistorySidebar: boolean = true;
-  
-  selectedDoc: string = '';
-  selectedUser: string = '';
 
   constructor(private aiApi: AiApiService, private cdr: ChangeDetectorRef) {
     // Configure marked for tables/GFM
@@ -42,9 +37,7 @@ export class AiChatbotComponent implements OnInit, AfterViewChecked {
 
   ngOnInit(): void {
     this.generateSessionId();
-    this.loadDocs();
-    this.loadUsers();
-    this.loadChatSessions();
+    this.loadChatSessions(true);
     this.cdr.detectChanges();
   }
 
@@ -52,33 +45,16 @@ export class AiChatbotComponent implements OnInit, AfterViewChecked {
     this.sessionId = 'sess_' + Math.random().toString(36).substring(2, 15);
   }
 
-  loadDocs(): void {
-    this.aiApi.getCachedDocs().subscribe({
-      next: (res) => { 
-        if (res.documents) this.docs = res.documents;
-        this.cdr.detectChanges();
-      },
-      error: (err) => console.error(err)
-    });
-  }
-
-  loadUsers(): void {
-    this.aiApi.getUsers().subscribe({
-      next: (res: any) => { 
-        this.users = Array.isArray(res) ? res : res.users || [];
-        this.cdr.detectChanges();
-      },
-      error: (err) => console.error(err)
-    });
-  }
-
-  loadChatSessions(): void {
+  loadChatSessions(autoSelect: boolean = false): void {
     this.loadingSessions = true;
     this.cdr.detectChanges();
-    this.aiApi.getChatSessions(this.selectedDoc).subscribe({
+    this.aiApi.getChatSessions('').subscribe({
       next: (res: any) => {
         this.chatSessions = res.sessions || [];
         this.loadingSessions = false;
+        if (autoSelect && this.chatSessions.length > 0 && this.messages.length === 0) {
+          this.switchSession(this.chatSessions[0]);
+        }
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -114,73 +90,39 @@ export class AiChatbotComponent implements OnInit, AfterViewChecked {
     this.input = '';
     this.loading = true;
     this.cdr.detectChanges();
-    
-    // Auto-scroll immediately
+
     setTimeout(() => this.scrollToBottom(), 50);
 
-    let aiMessageIndex = -1;
-
-    this.aiApi.streamMessage(userMsg, this.sessionId, this.selectedDoc).subscribe({
+    this.aiApi.sendMessage(userMsg, this.sessionId, '').subscribe({
       next: (res: any) => {
-        if (aiMessageIndex === -1) {
-          this.messages.push({ role: 'ai', content: '', timestamp: new Date(), structured: null, intent: null, documentRef: null });
-          aiMessageIndex = this.messages.length - 1;
-          this.loading = false;
-        }
-
-        if (res.structured !== undefined || res.intent !== undefined || res.document_ref !== undefined) {
-          this.messages[aiMessageIndex].structured = res.structured || this.messages[aiMessageIndex].structured;
-          this.messages[aiMessageIndex].intent = res.intent || this.messages[aiMessageIndex].intent;
-          this.messages[aiMessageIndex].documentRef = res.document_ref || this.messages[aiMessageIndex].documentRef;
-          
-          if (res.structured) {
-             // We must run detectChanges before trying to build the chart so the canvas is in the DOM
-             this.cdr.detectChanges();
-             setTimeout(() => this.buildCharts(this.messages[aiMessageIndex].structured, aiMessageIndex), 100);
-          }
-        }
-
-        if (res.response) {
-          // Append text chunk
-          this.messages[aiMessageIndex].content += res.response;
-          // Smooth scroll occasionally as text comes in
-          this.scrollToBottom();
-        }
-
-        if (res.done) {
-          // Stream complete
-          if (this.messages.length === 2) { 
-             this.loadChatSessions();
-          }
-        }
-        
-        // ALWAYS run change detection for every chunk
+        this.messages.push({
+          role: 'ai',
+          content: res.reply || '',
+          timestamp: new Date(),
+          structured: res.structured || null,
+          intent: res.intent || null,
+          documentRef: res.document_ref || null
+        });
+        this.loading = false;
         this.cdr.detectChanges();
+        this.scrollToBottom();
+
+        if (res.structured) {
+          setTimeout(() => this.buildCharts(res.structured, this.messages.length - 1), 100);
+        }
+
+        if (this.messages.length === 2) {
+          this.loadChatSessions();
+        }
       },
       error: (err) => {
-        if (aiMessageIndex === -1) {
-          this.messages.push({ 
-            role: 'ai', 
-            content: 'Sorry, I encountered an error. Please try again later.', 
-            isError: true, 
-            timestamp: new Date() 
-          });
-        } else {
-          this.messages[aiMessageIndex].content += '\n\n*(Error connecting to AI service)*';
-          this.messages[aiMessageIndex].isError = true;
-        }
+        this.messages.push({
+          role: 'ai',
+          content: 'Sorry, I encountered an error. Please try again later.',
+          isError: true,
+          timestamp: new Date()
+        });
         this.loading = false;
-        this.cdr.detectChanges();
-      },
-      complete: () => {
-        this.loading = false;
-        this.scrollToBottom();
-        
-        // Final chart render attempt just in case
-        if (this.messages[aiMessageIndex] && this.messages[aiMessageIndex].structured) {
-           this.buildCharts(this.messages[aiMessageIndex].structured, aiMessageIndex);
-        }
-        
         this.cdr.detectChanges();
       }
     });
@@ -208,13 +150,6 @@ export class AiChatbotComponent implements OnInit, AfterViewChecked {
     this.sessionId = sess.session_id;
     this.messages = [];
     this.loading = true;
-    
-    // Automatically switch context if this chat is bound to a document
-    if (sess.document_hash) {
-      this.selectedDoc = sess.document_hash;
-    } else {
-      this.selectedDoc = '';
-    }
 
     if (this.isWidgetMode) this.showHistorySidebar = false;
 
@@ -222,11 +157,12 @@ export class AiChatbotComponent implements OnInit, AfterViewChecked {
 
     this.aiApi.getChatHistory(this.sessionId).subscribe({
       next: (res: any) => {
-        if (res.history) {
-          this.messages = res.history.map((msg: any) => ({
+        const history = res.messages || res.history || [];
+        if (history.length > 0) {
+          this.messages = history.map((msg: any) => ({
             role: msg.role === 'user' ? 'user' : 'ai',
             content: msg.content,
-            timestamp: new Date(msg.timestamp),
+            timestamp: new Date(msg.created_at || msg.timestamp),
             structured: msg.structured || null,
             documentRef: msg.document_ref || null,
           }));
@@ -376,7 +312,7 @@ export class AiChatbotComponent implements OnInit, AfterViewChecked {
   }
 
   clearAllHistory(): void {
-    this.aiApi.deleteAllChatSessions(this.selectedDoc).subscribe({
+    this.aiApi.deleteAllChatSessions('').subscribe({
       next: () => {
         this.chatSessions = [];
         this.startNewChat();

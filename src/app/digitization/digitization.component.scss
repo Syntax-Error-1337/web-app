@@ -198,3 +198,33 @@
   flex-direction: column;
   overflow: hidden;
 }
+
+.digitization-content {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .digitization-sidebar {
+    position: absolute;
+    z-index: 100;
+    height: 100%;
+
+    &.collapsed {
+      width: 0 !important;
+      border: none;
+      box-shadow: none;
+    }
+  }
+
+  .floating-ai-bot {
+    bottom: 16px !important;
+    right: 16px !important;
+  }
+
+  .chat-widget-container {
+    width: calc(100vw - 32px) !important;
+    right: 16px !important;
+    bottom: 80px !important;
+    height: 400px !important;
+  }
+}

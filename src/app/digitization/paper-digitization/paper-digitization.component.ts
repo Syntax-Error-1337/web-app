@@ -1,7 +1,9 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, AfterViewChecked, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
 import { AiApiService } from '../services/ai-api.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ChartConfiguration, ChartOptions, ChartType } from 'chart.js';
+import { Chart, registerables } from 'chart.js';
+
+Chart.register(...registerables);
 
 @Component({
   selector: 'mifosx-paper-digitization',
@@ -9,14 +11,14 @@ import { ChartConfiguration, ChartOptions, ChartType } from 'chart.js';
   templateUrl: './paper-digitization.component.html',
   styleUrls: ['./paper-digitization.component.scss']
 })
-export class PaperDigitizationComponent implements OnInit {
+export class PaperDigitizationComponent implements OnInit, AfterViewChecked {
   // UI State
   file: File | null = null;
   docType: string = 'Bank Statement (Universal)';
   lang: string = 'eng';
   loading: boolean = false;
   error: string = '';
-  activeTab: string = 'summary';
+  activeTab: number = 0;
   txnSearch: string = '';
   progressStep: number = 0;
   copied: string = '';
@@ -33,21 +35,34 @@ export class PaperDigitizationComponent implements OnInit {
 
   STEPS = ['Upload', 'OCR + AI', 'Analysis', 'Done'];
 
-  // Charts State
-  cashFlowBarData!: any;
-  creditDebitPieData!: any;
-  balanceTimelineData!: any;
-  categoryPieData!: any;
-  categoryBarData!: any;
-  monthlyCashFlowData!: any;
-  balanceForecastData!: any;
-  expenseTrendData!: any;
+  // Charts Data
+  cashFlowBarData: any = null;
+  creditDebitPieData: any = null;
+  balanceTimelineData: any = null;
+  categoryPieData: any = null;
+  categoryBarData: any = null;
+  monthlyCashFlowData: any = null;
+  balanceForecastData: any = null;
+  expenseTrendData: any = null;
 
   commonOptions: any = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { display: true, position: 'bottom', labels: { color: '#94a3b8', font: { size: 11 } } } }
   };
+
+  // Canvas refs
+  @ViewChild('cashFlowBarCanvas') cashFlowBarCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('creditDebitPieCanvas') creditDebitPieCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('balanceTimelineCanvas') balanceTimelineCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('categoryPieCanvas') categoryPieCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('categoryBarCanvas') categoryBarCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('monthlyCashFlowCanvas') monthlyCashFlowCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('balanceForecastCanvas') balanceForecastCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('expenseTrendCanvas') expenseTrendCanvas!: ElementRef<HTMLCanvasElement>;
+
+  private charts: Map<string, any> = new Map();
+  private chartsRendered = false;
 
   constructor(
     private aiApi: AiApiService,
@@ -57,6 +72,12 @@ export class PaperDigitizationComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCachedDocsList();
+  }
+
+  ngAfterViewChecked(): void {
+    if (this.cashFlowBarData && !this.chartsRendered) {
+      this.renderCharts();
+    }
   }
 
   loadCachedDocsList(): void {
@@ -78,16 +99,16 @@ export class PaperDigitizationComponent implements OnInit {
     this.result = null;
     this.predictions = null;
     this.loanRecs = null;
-    
+
     this.aiApi.loadCachedDocument(doc.hash).subscribe({
       next: (data) => {
         this.result = data;
-        this.activeTab = 'summary';
+        this.activeTab = 0;
         if (data.predictions) this.predictions = data.predictions;
         if (data.loan_recommendations) this.loanRecs = data.loan_recommendations;
-        
+
         this.buildCharts();
-        
+
         this.showCachedPanel = false;
         this.loadingCached = false;
         this.cdr.detectChanges();
@@ -144,7 +165,7 @@ export class PaperDigitizationComponent implements OnInit {
       next: (data) => {
         this.progressStep = 3;
         this.result = data;
-        this.activeTab = 'summary';
+        this.activeTab = 0;
 
         if (data.predictions) this.predictions = data.predictions;
         if (data.loan_recommendations) this.loanRecs = data.loan_recommendations;
@@ -157,13 +178,14 @@ export class PaperDigitizationComponent implements OnInit {
               this.buildCharts();
               this.loadingPredictions = false;
               this.cdr.detectChanges();
+              setTimeout(() => this.renderCharts(), 100);
             },
             error: () => {
               this.loadingPredictions = false;
               this.cdr.detectChanges();
             }
           });
-          
+
           this.aiApi.getLoanRecommendations(data.hash).subscribe({
             next: (recs) => {
               this.loanRecs = recs;
@@ -172,14 +194,17 @@ export class PaperDigitizationComponent implements OnInit {
             error: () => {}
           });
         }
-        
+
         this.buildCharts();
-        
+
         this.progressStep = 4;
         this.loadCachedDocsList();
         this.loading = false;
         this.cdr.detectChanges();
-        setTimeout(() => this.progressStep = 0, 1500);
+        setTimeout(() => {
+          this.renderCharts();
+          this.progressStep = 0;
+        }, 100);
       },
       error: (err) => {
         this.error = err.message || 'An error occurred during extraction';
@@ -190,11 +215,11 @@ export class PaperDigitizationComponent implements OnInit {
   }
 
   buildCharts(): void {
+    this.chartsRendered = false;
     const bm = this.result?.bank_metrics;
     const preds = this.predictions;
 
     if (bm) {
-      // 1. Cash Flow Bar
       this.cashFlowBarData = {
         labels: ['Credits', 'Debits', 'Net Flow'],
         datasets: [{
@@ -204,7 +229,6 @@ export class PaperDigitizationComponent implements OnInit {
         }]
       };
 
-      // 2. Credit Debit Pie
       this.creditDebitPieData = {
         labels: ['Credits', 'Debits'],
         datasets: [{
@@ -214,7 +238,6 @@ export class PaperDigitizationComponent implements OnInit {
         }]
       };
 
-      // 3. Balance Timeline
       if (bm.balance_timeline?.length > 1) {
         this.balanceTimelineData = {
           labels: bm.balance_timeline.map((d: any) => d.date),
@@ -229,24 +252,22 @@ export class PaperDigitizationComponent implements OnInit {
         };
       }
 
-      // 4. Category Pie & Bar
       if (bm.category_breakdown?.length > 0) {
         const catLabels = bm.category_breakdown.map((c: any) => c.category);
         const catData = bm.category_breakdown.map((c: any) => c.amount);
         const bgColors = ['#3b82f6', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
-        
+
         this.categoryPieData = {
           labels: catLabels,
           datasets: [{ data: catData, backgroundColor: bgColors, borderWidth: 0 }]
         };
-        
+
         this.categoryBarData = {
           labels: catLabels,
           datasets: [{ data: catData, backgroundColor: bgColors, borderRadius: 4 }]
         };
       }
 
-      // 5. Monthly Cash Flow
       if (bm.monthly_cash_flow?.length > 0) {
         this.monthlyCashFlowData = {
           labels: bm.monthly_cash_flow.map((m: any) => m.month),
@@ -260,23 +281,22 @@ export class PaperDigitizationComponent implements OnInit {
     }
 
     if (preds) {
-      // 6. Balance Forecast
       if (preds.balance_forecast?.forecast?.length > 0) {
         const hist = (preds.balance_forecast.historical || []).map((h: any) => ({ date: h.date, val: h.balance }));
         const fore = (preds.balance_forecast.forecast || []).map((f: any) => ({ date: f.date || f.month, val: f.predicted_balance }));
-        
+
         this.balanceForecastData = {
           labels: [...hist, ...fore].map((d: any) => d.date),
           datasets: [
             {
               label: 'Historical',
-              data: [...hist.map((h: any) => h.val), ...fore.map((_: any): any => null)],
+              data: [...hist.map((h: any) => h.val), ...fore.map((): any => null)],
               borderColor: '#1e293b',
               tension: 0.4
             },
             {
               label: 'Forecast',
-              data: [...hist.map((_: any): any => null), ...fore.map((f: any) => f.val)],
+              data: [...hist.map((): any => null), ...fore.map((f: any) => f.val)],
               borderColor: '#3b82f6',
               borderDash: [5, 5],
               tension: 0.4
@@ -285,7 +305,6 @@ export class PaperDigitizationComponent implements OnInit {
         };
       }
 
-      // 7. Expense Trend
       if (preds.expense_trend?.monthly_expenses?.length > 0) {
         this.expenseTrendData = {
           labels: preds.expense_trend.monthly_expenses.map((e: any) => e.month),
@@ -298,6 +317,36 @@ export class PaperDigitizationComponent implements OnInit {
         };
       }
     }
+  }
+
+  private renderCharts(): void {
+    this.destroyCharts();
+
+    this.createChart('cashFlowBar', this.cashFlowBarCanvas, 'bar', this.cashFlowBarData);
+    this.createChart('creditDebitPie', this.creditDebitPieCanvas, 'pie', this.creditDebitPieData);
+    this.createChart('balanceTimeline', this.balanceTimelineCanvas, 'line', this.balanceTimelineData);
+    this.createChart('categoryPie', this.categoryPieCanvas, 'pie', this.categoryPieData);
+    this.createChart('categoryBar', this.categoryBarCanvas, 'bar', this.categoryBarData);
+    this.createChart('monthlyCashFlow', this.monthlyCashFlowCanvas, 'bar', this.monthlyCashFlowData);
+    this.createChart('balanceForecast', this.balanceForecastCanvas, 'line', this.balanceForecastData);
+    this.createChart('expenseTrend', this.expenseTrendCanvas, 'bar', this.expenseTrendData);
+
+    this.chartsRendered = true;
+  }
+
+  private createChart(key: string, canvasRef: ElementRef<HTMLCanvasElement> | undefined, type: any, data: any): void {
+    if (!canvasRef?.nativeElement || !data) return;
+    const chart = new Chart(canvasRef.nativeElement, {
+      type,
+      data,
+      options: this.commonOptions
+    });
+    this.charts.set(key, chart);
+  }
+
+  private destroyCharts(): void {
+    this.charts.forEach(chart => chart.destroy());
+    this.charts.clear();
   }
 
   handleDraft(product: any): void {
@@ -329,7 +378,7 @@ export class PaperDigitizationComponent implements OnInit {
     for (const [key, val] of Object.entries(obj)) {
       if (['raw_response', 'parse_error', 'note', 'demo_mode', 'transactions'].includes(key)) continue;
       const label = (prefix ? `${prefix} › ` : '') + key.replace(/_/g, ' ');
-      
+
       if (val && typeof val === 'object' && !Array.isArray(val)) {
         rows.push(...this.flattenFields(val, label));
       } else if (Array.isArray(val)) {
@@ -350,7 +399,7 @@ export class PaperDigitizationComponent implements OnInit {
   getFilteredTxns(): any[] {
     const txns = this.result?.bank_metrics?.transactions || [];
     if (!this.txnSearch) return txns;
-    
+
     const q = this.txnSearch.toLowerCase();
     return txns.filter((txn: any) => Object.values(txn).some(v => String(v).toLowerCase().includes(q)));
   }

@@ -1,7 +1,9 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, AfterViewChecked, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
 import { AiApiService } from '../services/ai-api.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ChartConfiguration, ChartOptions, ChartType } from 'chart.js';
+import { Chart, registerables } from 'chart.js';
+
+Chart.register(...registerables);
 
 @Component({
   selector: 'mifosx-report-templates',
@@ -9,7 +11,7 @@ import { ChartConfiguration, ChartOptions, ChartType } from 'chart.js';
   templateUrl: './report-templates.component.html',
   styleUrls: ['./report-templates.component.scss']
 })
-export class ReportTemplatesComponent implements OnInit {
+export class ReportTemplatesComponent implements OnInit, AfterViewChecked {
   docs: any[] = [];
   selected: string = '';
   loading: boolean = false;
@@ -17,15 +19,22 @@ export class ReportTemplatesComponent implements OnInit {
   error: string = '';
 
   // Charts State
-  expensePieData!: any;
-  incomeExpenseDonutData!: any;
-  monthlyCashFlowBarData!: any;
+  expensePieData: any = null;
+  incomeExpenseDonutData: any = null;
+  monthlyCashFlowBarData: any = null;
 
   commonOptions: any = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { display: true, position: 'bottom', labels: { color: '#94a3b8', font: { size: 11 } } } }
   };
+
+  @ViewChild('expensePieCanvas') expensePieCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('incomeExpenseDonutCanvas') incomeExpenseDonutCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('monthlyCashFlowBarCanvas') monthlyCashFlowBarCanvas!: ElementRef<HTMLCanvasElement>;
+
+  private charts: Map<string, any> = new Map();
+  private chartsRendered = false;
 
   constructor(
     private aiApi: AiApiService,
@@ -45,6 +54,12 @@ export class ReportTemplatesComponent implements OnInit {
     });
   }
 
+  ngAfterViewChecked(): void {
+    if (this.expensePieData && !this.chartsRendered) {
+      this.renderCharts();
+    }
+  }
+
   generate(): void {
     if (!this.selected) return;
     this.loading = true;
@@ -57,6 +72,7 @@ export class ReportTemplatesComponent implements OnInit {
         this.loading = false;
         this.buildCharts();
         this.cdr.detectChanges();
+        setTimeout(() => this.renderCharts(), 100);
       },
       error: (err) => {
         this.error = err.message || 'Failed to generate report';
@@ -133,10 +149,10 @@ export class ReportTemplatesComponent implements OnInit {
   }
 
   buildCharts(): void {
+    this.chartsRendered = false;
     if (!this.report?.chart_data) return;
     const cd = this.report.chart_data;
 
-    // Expense Pie
     if (cd.expense_categories && cd.expense_categories.length > 0) {
       this.expensePieData = {
         labels: cd.expense_categories.map((c: any) => c.name),
@@ -149,7 +165,6 @@ export class ReportTemplatesComponent implements OnInit {
       };
     }
 
-    // Income vs Expense Donut
     if (cd.income_vs_expense && cd.income_vs_expense.length > 0) {
       this.incomeExpenseDonutData = {
         labels: cd.income_vs_expense.map((c: any) => c.name),
@@ -162,7 +177,6 @@ export class ReportTemplatesComponent implements OnInit {
       };
     }
 
-    // Monthly Cash Flow Bar
     if (cd.monthly_cash_flow && cd.monthly_cash_flow.length > 0) {
       this.monthlyCashFlowBarData = {
         labels: cd.monthly_cash_flow.map((m: any) => m.month),
@@ -172,5 +186,28 @@ export class ReportTemplatesComponent implements OnInit {
         ]
       };
     }
+  }
+
+  private renderCharts(): void {
+    this.destroyCharts();
+    this.createChart('expensePie', this.expensePieCanvas, 'pie', this.expensePieData);
+    this.createChart('incomeExpenseDonut', this.incomeExpenseDonutCanvas, 'doughnut', this.incomeExpenseDonutData);
+    this.createChart('monthlyCashFlowBar', this.monthlyCashFlowBarCanvas, 'bar', this.monthlyCashFlowBarData);
+    this.chartsRendered = true;
+  }
+
+  private createChart(key: string, canvasRef: ElementRef<HTMLCanvasElement> | undefined, type: any, data: any): void {
+    if (!canvasRef?.nativeElement || !data) return;
+    const chart = new Chart(canvasRef.nativeElement, {
+      type,
+      data,
+      options: this.commonOptions
+    });
+    this.charts.set(key, chart);
+  }
+
+  private destroyCharts(): void {
+    this.charts.forEach(chart => chart.destroy());
+    this.charts.clear();
   }
 }
