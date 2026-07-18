@@ -33,14 +33,6 @@ export class DigitizationDashboardComponent {
       description: 'Generate insights and custom analytical reports automatically from core data.'
     },
     {
-      title: 'System Migration',
-      icon: 'exchange',
-      matIcon: 'transform',
-      route: 'system-migration',
-      color: '#8b5cf6',
-      description: 'Migrate data between external systems effortlessly using AI mapping.'
-    },
-    {
       title: 'Risk Indicator',
       icon: 'shield-alt',
       matIcon: 'gavel',

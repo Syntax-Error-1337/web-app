@@ -27,7 +27,6 @@ import { DigitizationComponent } from './digitization.component';
 import { DigitizationDashboardComponent } from './digitization-dashboard/digitization-dashboard.component';
 import { PaperDigitizationComponent } from './paper-digitization/paper-digitization.component';
 import { ReportTemplatesComponent } from './report-templates/report-templates.component';
-import { SystemMigrationComponent } from './system-migration/system-migration.component';
 import { RiskIndicatorComponent } from './risk-indicator/risk-indicator.component';
 import { UserDataComponent } from './user-data/user-data.component';
 import { AiChatbotComponent } from './ai-chatbot/ai-chatbot.component';
@@ -38,7 +37,6 @@ import { AiChatbotComponent } from './ai-chatbot/ai-chatbot.component';
     DigitizationDashboardComponent,
     PaperDigitizationComponent,
     ReportTemplatesComponent,
-    SystemMigrationComponent,
     RiskIndicatorComponent,
     UserDataComponent,
     AiChatbotComponent
