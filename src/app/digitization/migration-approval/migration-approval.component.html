@@ -198,17 +198,33 @@
         </div>
 
         <div class="execution-result" *ngIf="executionResult">
-          <mat-icon class="success-icon">task_alt</mat-icon>
-          <h3>Migration Complete</h3>
+          <mat-icon class="success-icon" [style.color]="executionResult.inserted > 0 ? '#16a34a' : '#f59e0b'">
+            {{ executionResult.inserted > 0 ? 'task_alt' : 'warning' }}
+          </mat-icon>
+          <h3>Migration {{ executionResult.inserted > 0 ? 'Complete' : 'Finished with Issues' }}</h3>
+          <p class="result-target">Pushed to Fineract API</p>
           <div class="result-stats">
-            <div class="stat"><span class="label">Inserted</span><span class="value">{{ executionResult.inserted }}</span></div>
-            <div class="stat"><span class="label">Skipped</span><span class="value">{{ executionResult.skipped }}</span></div>
+            <div class="stat"><span class="label">Pushed to Fineract</span><span class="value success">{{ executionResult.inserted }}</span></div>
+            <div class="stat"><span class="label">Skipped (invalid)</span><span class="value">{{ executionResult.skipped }}</span></div>
+            <div class="stat" *ngIf="executionResult.failed"><span class="label">Failed</span><span class="value error">{{ executionResult.failed }}</span></div>
             <div class="stat"><span class="label">Total</span><span class="value">{{ executionResult.total }}</span></div>
           </div>
-          <p class="result-note" *ngIf="executionResult.errors?.length">
-            Errors: {{ executionResult.errors[0] }}
-          </p>
-          <button mat-flat-button color="primary" (click)="reset()">Start New Migration</button>
+
+          <div class="error-list" *ngIf="executionResult.errors?.length">
+            <h4>Errors</h4>
+            <div *ngFor="let err of executionResult.errors" class="error-item">
+              <span class="error-row">Row {{ err.row }}:</span> {{ err.error }}
+            </div>
+          </div>
+
+          <div class="fineract-ids" *ngIf="executionResult.fineract_responses?.length">
+            <h4>Created Resources</h4>
+            <div *ngFor="let res of executionResult.fineract_responses" class="fineract-id">
+              ID: {{ res.resourceId || res.clientId || res.loanId || res.savingsId || (res | json) }}
+            </div>
+          </div>
+
+          <button mat-flat-button color="primary" (click)="reset()" style="margin-top: 24px;">Start New Migration</button>
         </div>
       </div>
     </mat-step>

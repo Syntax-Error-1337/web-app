@@ -226,10 +226,52 @@
     }
   }
 
-  .result-note {
-    color: #dc2626;
+  .result-target {
+    color: #64748b;
     font-size: 0.85rem;
     margin-bottom: 16px;
+  }
+
+  .result-stats .value.success {
+    color: #16a34a;
+  }
+
+  .result-stats .value.error {
+    color: #dc2626;
+  }
+
+  .error-list, .fineract-ids {
+    text-align: left;
+    max-width: 600px;
+    margin: 16px auto;
+    padding: 16px;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+
+    h4 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #475569;
+      margin: 0 0 8px;
+    }
+  }
+
+  .error-item {
+    font-size: 0.8rem;
+    color: #dc2626;
+    padding: 4px 0;
+
+    .error-row {
+      font-weight: 600;
+    }
+  }
+
+  .fineract-id {
+    font-size: 0.8rem;
+    color: #16a34a;
+    padding: 4px 0;
+    font-family: monospace;
   }
 }
 
