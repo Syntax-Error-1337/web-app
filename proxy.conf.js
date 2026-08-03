@@ -108,7 +108,7 @@ const proxyConfig = [
   },
   {
     context: ['/api'],
-    target: 'http://0.0.0.0:5001',
+    target: 'http://0.0.0.0:5002',
     changeOrigin: true,
     secure: false,
     logLevel: 'debug',

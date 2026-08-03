@@ -205,9 +205,10 @@
           <p class="result-target">Pushed to Fineract API</p>
           <div class="result-stats">
             <div class="stat"><span class="label">Pushed to Fineract</span><span class="value success">{{ executionResult.inserted }}</span></div>
-            <div class="stat"><span class="label">Skipped (invalid)</span><span class="value">{{ executionResult.skipped }}</span></div>
+            <div class="stat" *ngIf="executionResult.skipped_duplicates"><span class="label">Duplicates Skipped</span><span class="value">{{ executionResult.skipped_duplicates }}</span></div>
+            <div class="stat" *ngIf="executionResult.skipped_invalid"><span class="label">Invalid Skipped</span><span class="value">{{ executionResult.skipped_invalid }}</span></div>
             <div class="stat" *ngIf="executionResult.failed"><span class="label">Failed</span><span class="value error">{{ executionResult.failed }}</span></div>
-            <div class="stat"><span class="label">Total</span><span class="value">{{ executionResult.total }}</span></div>
+            <div class="stat"><span class="label">Total Rows</span><span class="value">{{ executionResult.total }}</span></div>
           </div>
 
           <div class="error-list" *ngIf="executionResult.errors?.length">
