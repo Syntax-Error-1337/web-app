@@ -1,0 +1,218 @@
+<div class="migration-container">
+  <div class="page-header">
+    <h1>Data Migration</h1>
+    <p class="subtitle">Upload, map, validate, and migrate data to Mifos X</p>
+  </div>
+
+  <mat-stepper #stepper>
+    <!-- Step 1: Upload -->
+    <mat-step [completed]="!!uploadResult">
+      <ng-template matStepLabel>Upload Data</ng-template>
+      <div class="step-content">
+        <div class="upload-zone" (drop)="onFileDrop($event)" (dragover)="onDragOver($event)" *ngIf="!uploadResult">
+          <mat-icon class="upload-icon">cloud_upload</mat-icon>
+          <p>Drag & drop a CSV, Excel, or JSON file here</p>
+          <input type="file" #fileInput accept=".csv,.xlsx,.xls,.json" (change)="onFileSelected($event)" hidden>
+          <button mat-stroked-button (click)="fileInput.click()">Browse Files</button>
+          <p class="file-name" *ngIf="file">{{ file.name }} ({{ (file.size / 1024).toFixed(1) }} KB)</p>
+        </div>
+
+        <div class="entity-selector" *ngIf="!uploadResult">
+          <mat-form-field appearance="outline">
+            <mat-label>Target Entity Type</mat-label>
+            <mat-select [(value)]="entityType">
+              <mat-option *ngFor="let t of entityTypes" [value]="t">{{ t | titlecase }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <button mat-flat-button color="primary" [disabled]="!file || loading" (click)="uploadFile()" *ngIf="!uploadResult">
+          <mat-icon>upload</mat-icon> Upload & Analyze
+        </button>
+
+        <!-- Upload Summary -->
+        <div class="summary-card" *ngIf="uploadResult">
+          <h3>Upload Complete</h3>
+          <p class="file-info">{{ uploadResult.filename }}</p>
+          <div class="summary-grid">
+            <div class="stat"><span class="label">Rows</span><span class="value">{{ uploadResult.rows }}</span></div>
+            <div class="stat"><span class="label">Columns</span><span class="value">{{ uploadResult.column_count }}</span></div>
+            <div class="stat"><span class="label">Completeness</span><span class="value">{{ uploadResult.filled_pct }}%</span></div>
+            <div class="stat"><span class="label">Entity Type</span><span class="value">{{ entityType | titlecase }}</span></div>
+          </div>
+          <div class="step-actions">
+            <button mat-flat-button color="primary" matStepperNext>
+              Next: Schema Mapping <mat-icon>arrow_forward</mat-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+    </mat-step>
+
+    <!-- Step 2: Column Mapping -->
+    <mat-step [completed]="mappingData.length > 0">
+      <ng-template matStepLabel>Schema Mapping</ng-template>
+      <div class="step-content">
+        <p class="step-description">AI-generated column mappings. Override any mapping using the dropdowns.</p>
+
+        <button mat-flat-button color="primary" [disabled]="loading" (click)="generateMappings()" *ngIf="mappingData.length === 0">
+          <mat-icon>auto_fix_high</mat-icon> Generate AI Mappings
+        </button>
+
+        <mat-spinner *ngIf="loading && mappingData.length === 0" diameter="40" class="spinner"></mat-spinner>
+
+        <table mat-table [dataSource]="mappingDataSource" *ngIf="mappingData.length > 0" class="mapping-table">
+          <ng-container matColumnDef="source">
+            <th mat-header-cell *matHeaderCellDef>Source Column</th>
+            <td mat-cell *matCellDef="let row">{{ row.source }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="target_table">
+            <th mat-header-cell *matHeaderCellDef>Target Table</th>
+            <td mat-cell *matCellDef="let row; let i = index">
+              <mat-select [value]="row.target_table" (selectionChange)="updateMapping(i, 'target_table', $event.value)">
+                <mat-option *ngFor="let table of getTargetTables()" [value]="table">{{ table }}</mat-option>
+              </mat-select>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="target_column">
+            <th mat-header-cell *matHeaderCellDef>Target Column</th>
+            <td mat-cell *matCellDef="let row; let i = index">
+              <mat-select [value]="row.target_column" (selectionChange)="updateMapping(i, 'target_column', $event.value)">
+                <mat-option value="?">-- unmapped --</mat-option>
+                <mat-option *ngFor="let col of getTargetColumns(row.target_table)" [value]="col">{{ col }}</mat-option>
+              </mat-select>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="confidence">
+            <th mat-header-cell *matHeaderCellDef>Confidence</th>
+            <td mat-cell *matCellDef="let row">
+              <span class="confidence-badge" [style.background-color]="getConfidenceColor(row.confidence)">
+                {{ (row.confidence * 100).toFixed(0) }}%
+              </span>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="mappingColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: mappingColumns;"></tr>
+        </table>
+
+        <div class="step-actions" *ngIf="mappingData.length > 0">
+          <button mat-button matStepperPrevious>Back</button>
+          <button mat-flat-button color="primary" (click)="previewTransform()" [disabled]="loading">
+            <mat-icon>transform</mat-icon> Preview Transform
+          </button>
+        </div>
+
+        <mat-spinner *ngIf="loading && mappingData.length > 0" diameter="40" class="spinner"></mat-spinner>
+      </div>
+    </mat-step>
+
+    <!-- Step 3: Preview & Validate -->
+    <mat-step [completed]="!!transformResult">
+      <ng-template matStepLabel>Preview & Validate</ng-template>
+      <div class="step-content">
+        <div class="validation-summary" *ngIf="transformResult">
+          <div class="stat valid">
+            <mat-icon>check_circle</mat-icon>
+            <span>{{ transformResult.valid_count }} valid</span>
+          </div>
+          <div class="stat invalid" *ngIf="transformResult.invalid_count > 0">
+            <mat-icon>error</mat-icon>
+            <span>{{ transformResult.invalid_count }} invalid</span>
+          </div>
+          <div class="stat total">
+            <mat-icon>table_rows</mat-icon>
+            <span>{{ transformResult.total }} total</span>
+          </div>
+        </div>
+
+        <!-- Preview Table -->
+        <div class="preview-section" *ngIf="previewDataSource.data.length > 0">
+          <h3>Transformed Data Preview (first 10 rows)</h3>
+          <div class="table-scroll">
+            <table mat-table [dataSource]="previewDataSource">
+              <ng-container *ngFor="let col of previewColumns" [matColumnDef]="col">
+                <th mat-header-cell *matHeaderCellDef>{{ col }}</th>
+                <td mat-cell *matCellDef="let row">{{ row[col] }}</td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="previewColumns"></tr>
+              <tr mat-row *matRowDef="let row; columns: previewColumns;"></tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- Errors Table -->
+        <div class="errors-section" *ngIf="errorDataSource.data.length > 0">
+          <h3>Validation Errors</h3>
+          <table mat-table [dataSource]="errorDataSource">
+            <ng-container matColumnDef="row">
+              <th mat-header-cell *matHeaderCellDef>Row</th>
+              <td mat-cell *matCellDef="let e">{{ e.row }}</td>
+            </ng-container>
+            <ng-container matColumnDef="field">
+              <th mat-header-cell *matHeaderCellDef>Field</th>
+              <td mat-cell *matCellDef="let e">{{ e.field }}</td>
+            </ng-container>
+            <ng-container matColumnDef="message">
+              <th mat-header-cell *matHeaderCellDef>Message</th>
+              <td mat-cell *matCellDef="let e">{{ e.message }}</td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="errorColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: errorColumns;"></tr>
+          </table>
+        </div>
+
+        <div class="step-actions" *ngIf="transformResult">
+          <button mat-button matStepperPrevious>Back</button>
+          <button mat-flat-button color="primary" matStepperNext>
+            Continue to Approval <mat-icon>arrow_forward</mat-icon>
+          </button>
+        </div>
+      </div>
+    </mat-step>
+
+    <!-- Step 4: Approve & Execute -->
+    <mat-step>
+      <ng-template matStepLabel>Approve & Execute</ng-template>
+      <div class="step-content">
+        <div class="approval-card" *ngIf="transformResult && !executionResult">
+          <h3>Migration Summary</h3>
+          <div class="summary-grid">
+            <div class="stat"><span class="label">File</span><span class="value">{{ uploadResult?.filename }}</span></div>
+            <div class="stat"><span class="label">Entity</span><span class="value">{{ entityType | titlecase }}</span></div>
+            <div class="stat"><span class="label">Valid Records</span><span class="value">{{ transformResult.valid_count }}</span></div>
+            <div class="stat"><span class="label">Errors</span><span class="value">{{ transformResult.invalid_count }}</span></div>
+          </div>
+
+          <div class="approval-actions">
+            <button mat-stroked-button color="warn" (click)="reset()">
+              <mat-icon>close</mat-icon> Reject & Reset
+            </button>
+            <button mat-flat-button color="primary" (click)="approve()" [disabled]="loading">
+              <mat-icon>check</mat-icon> Approve & Execute Migration
+            </button>
+          </div>
+        </div>
+
+        <div class="execution-result" *ngIf="executionResult">
+          <mat-icon class="success-icon">task_alt</mat-icon>
+          <h3>Migration Complete</h3>
+          <div class="result-stats">
+            <div class="stat"><span class="label">Inserted</span><span class="value">{{ executionResult.inserted }}</span></div>
+            <div class="stat"><span class="label">Skipped</span><span class="value">{{ executionResult.skipped }}</span></div>
+            <div class="stat"><span class="label">Total</span><span class="value">{{ executionResult.total }}</span></div>
+          </div>
+          <p class="result-note" *ngIf="executionResult.errors?.length">
+            Errors: {{ executionResult.errors[0] }}
+          </p>
+          <button mat-flat-button color="primary" (click)="reset()">Start New Migration</button>
+        </div>
+      </div>
+    </mat-step>
+  </mat-stepper>
+
+  <mat-progress-bar *ngIf="loading" mode="indeterminate" class="global-progress"></mat-progress-bar>
+</div>

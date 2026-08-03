@@ -83,6 +83,22 @@ export class AiApiService {
     return this.http.post(`${this.apiBase}/migration/execute`, { hash, entity_type: entityType, mapping });
   }
 
+  scanDatabase(params: any): Observable<any> {
+    return this.http.post(`${this.apiBase}/migration/db-scan`, params);
+  }
+
+  transformDatabase(params: any): Observable<any> {
+    return this.http.post(`${this.apiBase}/migration/db-transform`, params);
+  }
+
+  getPentahoTemplates(): Observable<any> {
+    return this.http.get(`${this.apiBase}/reports/pentaho/templates`);
+  }
+
+  generatePentahoReport(payload: any): Observable<Blob> {
+    return this.http.post(`${this.apiBase}/reports/pentaho`, payload, { responseType: 'blob' });
+  }
+
   // --- Chat ---
   sendMessage(message: string, sessionId: string, documentHash?: string): Observable<any> {
     const body: any = { message, session_id: sessionId };

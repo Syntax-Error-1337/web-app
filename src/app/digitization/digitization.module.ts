@@ -19,6 +19,10 @@ import { MatListModule } from '@angular/material/list';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatStepperModule } from '@angular/material/stepper';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatSortModule } from '@angular/material/sort';
+import { MatDialogModule } from '@angular/material/dialog';
 
 import { SharedModule } from '../shared/shared.module';
 import { DigitizationRoutingModule } from './digitization-routing.module';
@@ -30,6 +34,7 @@ import { ReportTemplatesComponent } from './report-templates/report-templates.co
 import { RiskIndicatorComponent } from './risk-indicator/risk-indicator.component';
 import { UserDataComponent } from './user-data/user-data.component';
 import { AiChatbotComponent } from './ai-chatbot/ai-chatbot.component';
+import { MigrationApprovalComponent } from './migration-approval/migration-approval.component';
 
 @NgModule({
   declarations: [
@@ -39,7 +44,8 @@ import { AiChatbotComponent } from './ai-chatbot/ai-chatbot.component';
     ReportTemplatesComponent,
     RiskIndicatorComponent,
     UserDataComponent,
-    AiChatbotComponent
+    AiChatbotComponent,
+    MigrationApprovalComponent
   ],
   imports: [
     CommonModule,
@@ -64,7 +70,11 @@ import { AiChatbotComponent } from './ai-chatbot/ai-chatbot.component';
     MatListModule,
     MatTooltipModule,
     MatSnackBarModule,
-    MatDividerModule
+    MatDividerModule,
+    MatStepperModule,
+    MatPaginatorModule,
+    MatSortModule,
+    MatDialogModule
   ],
   providers: []
 })

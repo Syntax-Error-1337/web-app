@@ -18,6 +18,11 @@ export class ReportTemplatesComponent implements OnInit, AfterViewChecked {
   report: any = null;
   error: string = '';
 
+  // Pentaho
+  pentahoTemplates: any[] = [];
+  selectedPentaho: string = '';
+  pentahoLoading: boolean = false;
+
   // Charts State
   expensePieData: any = null;
   incomeExpenseDonutData: any = null;
@@ -49,6 +54,13 @@ export class ReportTemplatesComponent implements OnInit, AfterViewChecked {
           this.docs = res.documents;
           this.cdr.detectChanges();
         }
+      },
+      error: () => {}
+    });
+    this.aiApi.getPentahoTemplates().subscribe({
+      next: (res) => {
+        this.pentahoTemplates = res.templates || [];
+        this.cdr.detectChanges();
       },
       error: () => {}
     });
@@ -115,6 +127,48 @@ export class ReportTemplatesComponent implements OnInit, AfterViewChecked {
     a.download = 'financial_report.json';
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  downloadPentaho(): void {
+    if (!this.selectedPentaho) return;
+    this.pentahoLoading = true;
+    this.aiApi.generatePentahoReport({ template: this.selectedPentaho }).subscribe({
+      next: (blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${this.selectedPentaho}.prpt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        this.pentahoLoading = false;
+        this.snackBar.open('Pentaho report downloaded!', 'Done', { duration: 3000 });
+      },
+      error: () => {
+        this.snackBar.open('Failed to generate Pentaho report', 'Close', { duration: 3000 });
+        this.pentahoLoading = false;
+      }
+    });
+  }
+
+  downloadReportPentaho(): void {
+    if (!this.report) return;
+    const docType = (this.report.doc_type || '').toLowerCase();
+    let template = 'client_listing';
+    if (docType.includes('loan')) template = 'loan_portfolio';
+    else if (docType.includes('saving') || docType.includes('bank')) template = 'savings_summary';
+
+    this.aiApi.generatePentahoReport({ template }).subscribe({
+      next: (blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${this.report.filename?.split('.')[0] || 'report'}_pentaho.prpt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        this.snackBar.open('Pentaho .prpt downloaded!', 'Done', { duration: 3000 });
+      },
+      error: () => {
+        this.snackBar.open('Failed to generate Pentaho report', 'Close', { duration: 3000 });
+      }
+    });
   }
 
   getObjectKeys(obj: any): string[] {

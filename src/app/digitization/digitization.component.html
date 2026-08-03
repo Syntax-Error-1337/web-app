@@ -45,6 +45,11 @@
         <mat-icon matListIcon class="icon-amber">supervised_user_circle</mat-icon>
         <span class="item-text">User Data</span>
       </a>
+
+      <a mat-list-item routerLink="/digitization/migration-approval" routerLinkActive="active-link" class="sidebar-item" matTooltip="Data Migration" [matTooltipDisabled]="isSidebarOpen" matTooltipPosition="right">
+        <mat-icon matListIcon class="icon-purple">sync_alt</mat-icon>
+        <span class="item-text">Data Migration</span>
+      </a>
     </mat-nav-list>
   </div>
 
